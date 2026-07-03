@@ -1,0 +1,3911 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Simulatore Diritto Processuale Penale</title>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --primary:#2563eb; --ok:#16a34a; --bad:#dc2626; --border:#e5e7eb; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); }
+.wrap { max-width:1050px; margin:0 auto; padding:18px; }
+.header { background:linear-gradient(135deg,#1d4ed8,#60a5fa); color:#fff; padding:22px; border-radius:20px; box-shadow:0 10px 25px rgba(37,99,235,.18); }
+.header h1 { margin:0 0 6px; font-size:26px; }
+.header p { margin:0; opacity:.95; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; margin-top:16px; box-shadow:0 8px 20px rgba(15,23,42,.06); }
+.controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+button, select, input { border:1px solid var(--border); background:#fff; border-radius:12px; padding:11px 12px; font-size:15px; }
+button { cursor:pointer; font-weight:700; }
+.btn-primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn-soft { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+.btn-danger { background:#fef2f2; color:#b91c1c; border-color:#fecaca; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:12px; }
+.stat { background:#f9fafb; border:1px solid var(--border); border-radius:14px; padding:12px; }
+.stat b { display:block; font-size:20px; }
+.progress { height:12px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin-top:8px; }
+.progress div { height:100%; background:var(--primary); width:0%; transition:.25s; }
+.qmeta { color:var(--muted); font-size:14px; margin-bottom:8px; }
+.question { font-size:21px; font-weight:800; line-height:1.35; margin:8px 0 14px; }
+.options { display:grid; gap:10px; }
+.option { text-align:left; border:2px solid var(--border); background:#fff; border-radius:14px; padding:13px; font-weight:600; }
+.option:hover { border-color:#93c5fd; background:#f8fbff; }
+.option.correct { border-color:var(--ok); background:#ecfdf5; color:#166534; }
+.option.wrong { border-color:var(--bad); background:#fef2f2; color:#991b1b; }
+.option.disabled { pointer-events:none; opacity:.95; }
+.feedback { border-radius:14px; padding:13px; margin-top:14px; display:none; font-weight:700; }
+.feedback.ok { display:block; background:#ecfdf5; color:#166534; border:1px solid #bbf7d0; }
+.feedback.bad { display:block; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; }
+.nav { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+.small { color:var(--muted); font-size:13px; }
+.search { width:100%; margin-top:10px; }
+.manual-corrector { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; align-items:end; }
+.manual-result { margin-top:12px; border-radius:14px; padding:13px; border:1px solid var(--border); background:#f9fafb; display:none; }
+.manual-result.show { display:block; }
+.manual-result.ok { background:#ecfdf5; color:#166534; border-color:#bbf7d0; }
+.manual-result.bad { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
+.manual-question { grid-column:1/-1; font-weight:800; line-height:1.35; margin-top:4px; }
+.manual-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; }
+.report { display:none; }
+.report.show { display:block; }
+.report-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:12px; }
+.report-item { background:#f9fafb; border:1px solid var(--border); border-radius:14px; padding:12px; }
+.report-item b { display:block; font-size:22px; }
+.history-table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+.history-table th,.history-table td { border-bottom:1px solid var(--border); padding:8px; text-align:left; }
+.footer { text-align:center; color:var(--muted); font-size:12px; padding:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>Simulatore Diritto Processuale Penale</h1>
+    <p>Domande chiuse · lezioni · range · correzione immediata · errori salvati · fine sessione · export HTML</p>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <label>Lezione
+        <select id="lessonSelect"><option value="">Tutte</option></select>
+      </label>
+      <label>Numero domande
+        <input id="numQuestions" type="number" min="1" placeholder="Es. 30" />
+      </label>
+      <label>Da ID
+        <input id="rangeFrom" type="number" min="1" placeholder="Es. 50" />
+      </label>
+      <label>A ID
+        <input id="rangeTo" type="number" min="1" placeholder="Es. 100" />
+      </label>
+      <label>Ordine
+        <select id="orderMode">
+          <option value="progressive">Progressivo</option>
+          <option value="random">Casuale</option>
+        </select>
+      </label>
+      <button class="btn-primary" onclick="startCustomSession()">Inizia sessione</button>
+      <button class="btn-soft" onclick="startErrors()">Solo errori salvati</button>
+      <button class="btn-danger" onclick="resetProgress()">Azzera progressi/errori</button>
+      <button class="btn-primary" onclick="downloadHtmlWithCorrections()">Scarica HTML aggiornato</button>
+    </div>
+    <input class="search" id="search" placeholder="Cerca una domanda o una parola chiave..." oninput="applySearch()" />
+    <div class="stats">
+      <div class="stat"><span>Domande totali</span><b id="total">0</b></div>
+      <div class="stat"><span>Fatte</span><b id="done">0</b></div>
+      <div class="stat"><span>Progressione</span><b id="pct">0%</b><div class="progress"><div id="bar"></div></div></div>
+      <div class="stat"><span>Errori salvati</span><b id="errcount">0</b></div>
+    </div>
+  </div>
+
+  <div class="card" id="manualCorrectorCard">
+    <h2 style="margin:0 0 10px;font-size:20px;">Correttore manuale risposte</h2>
+    <p class="small" style="margin-top:0;">Inserisci l'ID della domanda per controllare o salvare una nuova risposta corretta.</p>
+    <div class="manual-corrector">
+      <label>ID domanda
+        <input id="manualQuestionId" type="number" min="1" placeholder="Es. 20" oninput="showManualQuestion()" />
+      </label>
+      <label>Risposta scelta / nuova corretta
+        <select id="manualAnswer">
+          <option value="">Seleziona risposta</option>
+          <option value="0">A</option>
+          <option value="1">B</option>
+          <option value="2">C</option>
+          <option value="3">D</option>
+        </select>
+      </label>
+      <button class="btn-soft" onclick="checkManualAnswer()">Controlla risposta</button>
+      <button class="btn-soft" onclick="loadCurrentQuestionManual()">Usa domanda attuale</button>
+      <div class="manual-question" id="manualQuestionPreview"></div>
+      <div class="manual-actions">
+        <button class="btn-danger" onclick="saveManualCorrection()">Salva come risposta corretta</button>
+        <button class="btn-soft" onclick="resetManualCorrections()">Annulla correzioni salvate</button>
+      </div>
+    </div>
+    <div class="manual-result" id="manualResult"></div>
+  </div>
+
+  <div class="card" id="quizCard">
+    <div class="qmeta" id="qmeta"></div>
+    <div class="question" id="question">Imposta le opzioni e premi “Inizia sessione”.</div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="nav">
+      <button onclick="prevQuestion()">← Precedente</button>
+      <button class="btn-primary" id="nextBtn" onclick="nextQuestion()">Successiva →</button>
+      <button onclick="shuffleCurrent()">Mescola sessione</button>
+      <button class="btn-soft" onclick="removeCurrentFromErrors()">Rimuovi dagli errori</button>
+    </div>
+    <p class="small" id="sessionInfo"></p>
+  </div>
+
+  <div class="card report" id="finalReport">
+    <h2 style="margin:0 0 10px;font-size:22px;">Sessione completata</h2>
+    <div class="report-grid">
+      <div class="report-item"><span>Domande</span><b id="reportTotal">0</b></div>
+      <div class="report-item"><span>Corrette</span><b id="reportCorrect">0</b></div>
+      <div class="report-item"><span>Errate</span><b id="reportWrong">0</b></div>
+      <div class="report-item"><span>Percentuale</span><b id="reportPct">0%</b></div>
+      <div class="report-item"><span>Tempo</span><b id="reportTime">0:00</b></div>
+      <div class="report-item"><span>Esito</span><b id="reportOutcome">-</b></div>
+    </div>
+    <div class="nav">
+      <button class="btn-soft" onclick="reviewSessionErrors()">Rivedi errori</button>
+      <button class="btn-soft" onclick="repeatSessionErrors()">Ripeti solo errori</button>
+      <button class="btn-primary" onclick="startCustomSession()">Nuova sessione</button>
+      <button class="btn-soft" onclick="renderHistory()">Aggiorna storico</button>
+    </div>
+  </div>
+
+  <div class="card" id="historyCard">
+    <h2 style="margin:0 0 10px;font-size:20px;">Storico simulazioni</h2>
+    <div class="nav">
+      <button class="btn-soft" onclick="renderHistory()">Mostra storico</button>
+      <button class="btn-danger" onclick="clearHistory()">Cancella storico</button>
+    </div>
+    <div id="historyBox" class="small"></div>
+  </div>
+
+  <div class="footer">Simulatore generato per studio personale.</div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {
+    "lezione": "001",
+    "domanda": "Che cos'è il processo penale?",
+    "opzioni": [
+      "È la disapplicazione della Costituzione laddove necessario a reprimere il crimine.",
+      "È l'insieme delle norme che definiscono i meccanismi per accertare la commissione di un fatto-reato, per attribuire la commissione di quel fatto reato a un determinato autore e infine per applicare a questo soggetto la giusta pena.",
+      "È la Cenerentola del diritto penale.",
+      "È un mero meccanismo volto soltanto all'applicaizone della legge penale sostanziale"
+    ],
+    "corretta": 1,
+    "risposta": "È l'insieme delle norme che definiscono i meccanismi per accertare la commissione di un fatto-reato, per attribuire la commissione di quel fatto reato a un determinato autore e infine per applicare a questo soggetto la giusta pena.",
+    "id": 1
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il giudizio criminale, dell'uomo sull'uomo, è un giudizio…",
+    "opzioni": [
+      "… probabile in diritto e opinabile in fatto.",
+      "… probabile in fatto e opinabile in diritto.",
+      "… certo e sicuro, specie se si utilizzano le nuove tecnologie.",
+      "… arbitrario e giusto."
+    ],
+    "corretta": 1,
+    "risposta": "… probabile in fatto e opinabile in diritto.",
+    "id": 2
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il Diritto è, in prima battuta e nella sua intima essenza…",
+    "opzioni": [
+      "… Logica, quindi diritto razionale puro.",
+      "… Arbitrio, quindi diritto irrazionale puro.",
+      "… Sostanza, quindi diritto sostanziale.",
+      "… Procedura, quindi diritto procedurale."
+    ],
+    "corretta": 3,
+    "risposta": "… Procedura, quindi diritto procedurale.",
+    "id": 3
+  },
+  {
+    "lezione": "001",
+    "domanda": "Perché si dice(va) che il Diritto processuale penale è la Cenerentola della materie penalistiche, se paragonata al Diritto penale sostanziale?",
+    "opzioni": [
+      "Perché si riteneva che il Diritto processuale penale avesse una funzione meramente servente del Diritto penale sostanziale.",
+      "Perché, come la favola di Cenerentola, il Diritto processuale penale è (ed era) relegato nello scantinato del mondo del diritto.",
+      "Perché a inizio Novecento si era soliti fare paragoni con personaggi delle favole e dei racconti, e al Diritto processuale penale è capitato di essere accostato - casualmente - alla storia di Cinderella.",
+      "Perché gli studiosi di Diritto penale sostanziale disprezzavano gli studiosi di Diritto processuale penale."
+    ],
+    "corretta": 0,
+    "risposta": "Perché si riteneva che il Diritto processuale penale avesse una funzione meramente servente del Diritto penale sostanziale.",
+    "id": 4
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quanti idealtipi processuali si sono avuti nella storia?",
+    "opzioni": [
+      "Due: sistema inquisitorio e sistema accusatorio.",
+      "Due: sistema arbitrario e sistema inquisitorio.",
+      "Tre: sistema inquisitorio, sistema accusatorio e sistema arbitrario.",
+      "Quattro: sistema accusatorio, sistema arbitrario, sistema imperiale e sistema liberale."
+    ],
+    "corretta": 0,
+    "risposta": "Due: sistema inquisitorio e sistema accusatorio.",
+    "id": 5
+  },
+  {
+    "lezione": "001",
+    "domanda": "Ai sensi di quali disposizioni del codice penale è vietato farsi giustizia da soli, cosicché è indispensabile il processo penale per perseguire i fatti-reato commessi?",
+    "opzioni": [
+      "Artt. 392 e 393 c.p.",
+      "Artt. 382 e 393 c.p.",
+      "Artt. 381 e 383 c.p.",
+      "Artt. 388 e 398 c.p."
+    ],
+    "corretta": 0,
+    "risposta": "Artt. 392 e 393 c.p.",
+    "id": 6
+  },
+  {
+    "lezione": "001",
+    "domanda": "In definitiva, nell'ambito del procedimento penale, tra quali istanze si tratta di trovare una soluzione adatta di bilanciamento?",
+    "opzioni": [
+      "Tutela della società contro la delinquenza e tutela della famiglia contro fatti criminosi che possono incidere negativamente sull'educazione dei minori.",
+      "Tutela della società contro la delinquenza e tutela dell'accusato dal pericolo di una condanna ingiusta.",
+      "Tutela dell'innocente e tutela del colpevole.",
+      "Tutela dei minori e tutela dei maggiorenni."
+    ],
+    "corretta": 1,
+    "risposta": "Tutela della società contro la delinquenza e tutela dell'accusato dal pericolo di una condanna ingiusta.",
+    "id": 7
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale rischio, tra quello di assolvere il colpevole e quello di condannare l'innocente o irrogargli una pena ingiusta, ha scelto di accettare il nostro ordinamento?",
+    "opzioni": [
+      "Il nostro ordinamento ha scelto di accettare il rischio di irrogare una pena ingiusta a un innocente piuttosto che assolvere un colpevole.",
+      "Il nostro ordinamento ha scelto di accettare il rischio di condannare un innocente piuttosto che assolvere un colpevole.",
+      "Il nostro ordinamento ha scelto di accettare il rischio di condannare un innocente piuttosto che irrogargli una pena ingiusta.",
+      "Il nostro ordinamento ha scelto di accettare il rischio di assolvere un colpevole piuttosto che condannare un innocente."
+    ],
+    "corretta": 3,
+    "risposta": "Il nostro ordinamento ha scelto di accettare il rischio di assolvere un colpevole piuttosto che condannare un innocente.",
+    "id": 8
+  },
+  {
+    "lezione": "001",
+    "domanda": "A un regime politico di tipo totalitario quale tra questi brocardi corrisponde?",
+    "opzioni": [
+      "In dubio pro domo mea.",
+      "In dubio pro reo.",
+      "In dubio pro Cesare.",
+      "In dubio pro Republica."
+    ],
+    "corretta": 3,
+    "risposta": "In dubio pro Republica.",
+    "id": 9
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale principio sta alla base del modello penale inquisitorio?",
+    "opzioni": [
+      "Principio di autorità.",
+      "Principio del contraddittorio.",
+      "Principio liberale.",
+      "Principio dialetico."
+    ],
+    "corretta": 0,
+    "risposta": "Principio di autorità.",
+    "id": 10
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale principio sta alla base del modello penale accusatorio?",
+    "opzioni": [
+      "Principio di autorità.",
+      "Principio liberale.",
+      "Principio dialettico.",
+      "Principio di segretezza."
+    ],
+    "corretta": 2,
+    "risposta": "Principio dialettico.",
+    "id": 11
+  },
+  {
+    "lezione": "001",
+    "domanda": "Secondo il principio di autorità, nella figura dell'inquisitore si cumulano le funzioni di accusa, difesa e giudizio.",
+    "opzioni": [
+      "Falso.",
+      "Vero.",
+      "Falso, salvo nelle democrazie.",
+      "Vero, salvo nelle monarchie."
+    ],
+    "corretta": 1,
+    "risposta": "Vero.",
+    "id": 12
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale, tra le seguenti caratteristiche, non appartiene al modello processuale penale inquisitorio?",
+    "opzioni": [
+      "Presunzione di reità.",
+      "Scrittura.",
+      "Oralità.",
+      "Segretezza."
+    ],
+    "corretta": 2,
+    "risposta": "Oralità.",
+    "id": 13
+  },
+  {
+    "lezione": "001",
+    "domanda": "Nel processo penale accusatorio…",
+    "opzioni": [
+      "… il giudice può obbligare il pubblico ministero ad avviare il processo - procedura criminale obbligata.",
+      "… il giudice può obbligare l'accusato a confessare il crimine commesso - crimen sollecitationis.",
+      "… il giudice può iniziare d'ufficio il processo - iudicium sine actione.",
+      "… il giudice non può iniziare d'ufficio il processo - nullum iudicium sine actione."
+    ],
+    "corretta": 3,
+    "risposta": "… il giudice non può iniziare d'ufficio il processo - nullum iudicium sine actione.",
+    "id": 14
+  },
+  {
+    "lezione": "001",
+    "domanda": "Secondo quale modo di dire si riassume l'affermazione per cui nel processo penale accusatorio il metodo conta più del risultato?",
+    "opzioni": [
+      "La caccia vale più della preda.",
+      "La volpe trova comunque il modo di mangiare l'uva.",
+      "La preda vale più della caccia.",
+      "Il lupo mantiene il proprio vizio, ma nel percorso lascia tracce perdendo il pelo originario."
+    ],
+    "corretta": 0,
+    "risposta": "La caccia vale più della preda.",
+    "id": 15
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale, tra le seguenti caratteristiche, non appartiene al modello processuale penale accusatorio?",
+    "opzioni": [
+      "Limiti alle impugnazioni.",
+      "Carcerazione preventiva.",
+      "Presunzione di innocenza.",
+      "Contraddittorio."
+    ],
+    "corretta": 1,
+    "risposta": "Carcerazione preventiva.",
+    "id": 16
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale codice ha ispirato il codice di procedura penale italiano di fine Ottocento?",
+    "opzioni": [
+      "Il codice spagnolo.",
+      "Il codice americano.",
+      "Il codice anglosassone.",
+      "Il codice francese."
+    ],
+    "corretta": 3,
+    "risposta": "Il codice francese.",
+    "id": 17
+  },
+  {
+    "lezione": "005",
+    "domanda": "Nella storia, i modelli idealtipici (inquisitorio/accusatorio), si manifestano sempre in forma mista e non pura.",
+    "opzioni": [
+      "Vero, ma solamente nell'ultimo secolo: in precedenza avevamo versioni storiche pure dei sistemi processuali penali.",
+      "Vero.",
+      "Falso.",
+      "Falso, perché da sempre i sistemi processuali si manifestano in forma pura: e tutt'oggi è così."
+    ],
+    "corretta": 1,
+    "risposta": "Vero.",
+    "id": 18
+  },
+  {
+    "lezione": "001",
+    "domanda": "A quale anno risale il code d'instruction criminelle francese?",
+    "opzioni": [
+      "1815/1818.",
+      "1804/1807.",
+      "1808/1811.",
+      "1802/1805."
+    ],
+    "corretta": 2,
+    "risposta": "1808/1811.",
+    "id": 19
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il codice di procedura penale adottato in Italia nel 1859, poi esteso a tutto il Regno italico, aveva una natura di che tipo?",
+    "opzioni": [
+      "Mista.",
+      "Inquisitoria pura.",
+      "Accusatoria pura.",
+      "Flessibile."
+    ],
+    "corretta": 0,
+    "risposta": "Mista.",
+    "id": 20
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quali sono le tre eccezioni al contraddittorio?",
+    "opzioni": [
+      "Effetto di provata condotta illecita, volontà del pubblico minsitero e ragionevole durata.",
+      "Consenso dell'imputato, volontà del pubblico ministero e libertà giudiziale.",
+      "Accertata impossibilità di natura oggettiva, consenso delle parti e irreperibilità del testimone.",
+      "Consenso dell'imputato, accertata impossibilità di natura oggettiva, effetto di provata condotta illecita."
+    ],
+    "corretta": 3,
+    "risposta": "Consenso dell'imputato, accertata impossibilità di natura oggettiva, effetto di provata condotta illecita.",
+    "id": 21
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale accadimento storico ha rallentato l'adozione di un codice di procedura penale prevalentemente accusatorio, in Italia?",
+    "opzioni": [
+      "Il rapimento di Aldo Moro.",
+      "La Prima Guerra Mondiale.",
+      "Il movimento sessantottino.",
+      "La guerra fredda."
+    ],
+    "corretta": 0,
+    "risposta": "Il rapimento di Aldo Moro.",
+    "id": 22
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale legge ha introdotto i princìpi del giusto processo nell'ordinamento italiano?",
+    "opzioni": [
+      "L. cost. n. 2/1999.",
+      "L. cost. n. 5/2003.",
+      "L. cost. n. 63/2001.",
+      "L. cost. n. 8/2008."
+    ],
+    "corretta": 0,
+    "risposta": "L. cost. n. 2/1999.",
+    "id": 23
+  },
+  {
+    "lezione": "001",
+    "domanda": "Qual è stata la riforma legislativa ordinaria più impattante sul codice Pisapia-Vassalli (1988/89), dal momento della sua entrata in vigore sino ad oggi?",
+    "opzioni": [
+      "La c.d. riforma Cartabia.",
+      "La c.d. riforma Nordio.",
+      "La c.d. riforma Orlando.",
+      "La c.d. riforma Carotti."
+    ],
+    "corretta": 0,
+    "risposta": "La c.d. riforma Cartabia.",
+    "id": 24
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quali pronunce della Corte costituzionale hanno riepilogato l'incidenza delle fonti internazionali e sovranazionali sul diritto italiano?",
+    "opzioni": [
+      "Corte cost., sentt. nn. 347 e 336 del 2011.",
+      "Corte cost., sentt. nn. 309 e 311 del 2007.",
+      "Corte cost., sentt. nn. 313 e 318 del 2009.",
+      "Corte cost., sentt. nn. 348 e 349 del 2007."
+    ],
+    "corretta": 3,
+    "risposta": "Corte cost., sentt. nn. 348 e 349 del 2007.",
+    "id": 25
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quali sentenze costituzionali hanno affermato il principio di massima espansione delle garanzie?",
+    "opzioni": [
+      "Corte cost., sentt. nn. 348 e 349 del 2007.",
+      "Corte cost., sentt. nn. 333 e 335 del 2008.",
+      "Corte cost., sentt. nn. 309 e 313 del 2007.",
+      "Corte cost., sentt. nn. 311 e 317 del 2009."
+    ],
+    "corretta": 3,
+    "risposta": "Corte cost., sentt. nn. 311 e 317 del 2009.",
+    "id": 26
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale principio regola la successione di norme procedurali nel tempo?",
+    "opzioni": [
+      "Persistenza degli effetti della vecchia disciplina procedurale, se più favorevole; altrimenti, viceversa.",
+      "Lex mitior.",
+      "Tempus regit actum.",
+      "Validità della legge processuale al tempo in cui il reato è stato commesso."
+    ],
+    "corretta": 2,
+    "risposta": "Tempus regit actum.",
+    "id": 27
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quando inizia il \"processo\" penale?",
+    "opzioni": [
+      "Dall'udienza preliminare in poi, fino alla pronuncia definitiva.",
+      "Dalle indagini preliminari, fino al giudizio di appello.",
+      "Dal giudizio di cassazione, fino alla fase esecutiva.",
+      "Dal giudizio di appello, fino al provvedimento passato in giudicato."
+    ],
+    "corretta": 0,
+    "risposta": "Dall'udienza preliminare in poi, fino alla pronuncia definitiva.",
+    "id": 28
+  },
+  {
+    "lezione": "010",
+    "domanda": "Di quali fasi si compone il giudizio di primo grado?",
+    "opzioni": [
+      "Indagini preliminari, udienza preliminare, giudizio/dibattimento.",
+      "Indagini preliminari, giudizio/dibattimento, appello.",
+      "Indagini preliminari, appello, giudizio di cassazione.",
+      "Indagini preliminari, udienza preliminare, giudizio di cassazione."
+    ],
+    "corretta": 0,
+    "risposta": "Indagini preliminari, udienza preliminare, giudizio/dibattimento.",
+    "id": 29
+  },
+  {
+    "lezione": "001",
+    "domanda": "Che cosa può intendersi con la parola \"giurisdizione\"?",
+    "opzioni": [
+      "La funzione legislativa di emanare leggi utili all'accertamento dei reati.",
+      "La funzione statale che consiste nell'applicare la legge al caso concreto, con forza cogente.",
+      "La funzione privata di tutela dei propri diritti e delle proprie libertà da attacchi criminosi.",
+      "La funzione di reprimere i fatti-reato che l'ordinamento attribuisce al potere esecutivo."
+    ],
+    "corretta": 1,
+    "risposta": "La funzione statale che consiste nell'applicare la legge al caso concreto, con forza cogente.",
+    "id": 30
+  },
+  {
+    "lezione": "001",
+    "domanda": "Da quale articolo della Costituzione si ricava il principio di legalità processuale?",
+    "opzioni": [
+      "Art. 104 Cost.",
+      "Art. 107 Cost.",
+      "Art. 112, co. 1 Cost.",
+      "Art. 111, co. 1 Cost."
+    ],
+    "corretta": 3,
+    "risposta": "Art. 111, co. 1 Cost.",
+    "id": 31
+  },
+  {
+    "lezione": "011",
+    "domanda": "Il potere giudiziario è un potere…",
+    "opzioni": [
+      "… autonomo, ma non indipendente.",
+      "… indipendente, ma non autonomo.",
+      "… tiranno.",
+      "… diffuso."
+    ],
+    "corretta": 3,
+    "risposta": "… diffuso.",
+    "id": 32
+  },
+  {
+    "lezione": "001",
+    "domanda": "Chi è il giudice di appello avverso le sentenze del giudice di pace?",
+    "opzioni": [
+      "La corte di assise di appello.",
+      "La corte di appello, sezione minorenni.",
+      "Il tribunale in composizione monocratica.",
+      "Il tribunale in composizione collegiale."
+    ],
+    "corretta": 2,
+    "risposta": "Il tribunale in composizione monocratica.",
+    "id": 33
+  },
+  {
+    "lezione": "001",
+    "domanda": "Che cos'è la competenza giudiziale?",
+    "opzioni": [
+      "Quella parte di funzione giurisdizionale svolta dal singolo organo giudiziario.",
+      "La conoscenza del giudice delle materie giuridiche, utile ad amministrare la giustizia al caso concreto.",
+      "L'attribuzione al giudice del potere di ius dicere all'interno dell'ordinamento giuridico italiano, dopo aver vinto il concorso in magistratura.",
+      "La capacità del giudice di esercitare la funzione giurisdizionale."
+    ],
+    "corretta": 0,
+    "risposta": "Quella parte di funzione giurisdizionale svolta dal singolo organo giudiziario.",
+    "id": 34
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale disposizione prevede la competenza per connessione?",
+    "opzioni": [
+      "Art. 12 c.p.p.",
+      "Art. 10 c.p.p.",
+      "Art. 8 c.p.p.",
+      "Art. 6 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "Art. 12 c.p.p.",
+    "id": 35
+  },
+  {
+    "lezione": "012",
+    "domanda": "L'accertamento del giudice attiene principalmente a due profili - quali?",
+    "opzioni": [
+      "Accertamento arbitrario (legibus solutus) e accertamento stringente (dura lex sed lex).",
+      "Accertamento in fatto (quaestio facti) e accertamento in diritto (quaestio iuris).",
+      "Accertamento oggettivo (obiettivo) e accertamento soggettivo (subiettivo).",
+      "Accertamento razionale (logicamente guidato) e accertamento irrazionale (emotivamente ispirato)."
+    ],
+    "corretta": 1,
+    "risposta": "Accertamento in fatto (quaestio facti) e accertamento in diritto (quaestio iuris).",
+    "id": 36
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quali rimedi l'ordinamento appresta per fronteggiare (prevenire o rimuovere) l'impregiudicatezza del giudice?",
+    "opzioni": [
+      "Astensione e ricusazione.",
+      "Ricusazione e incompatibilità.",
+      "Incompatibilità, rimessione e astensione.",
+      "Incompatibilità, astensione, ricusazione e rimessione."
+    ],
+    "corretta": 3,
+    "risposta": "Incompatibilità, astensione, ricusazione e rimessione.",
+    "id": 37
+  },
+  {
+    "lezione": "001",
+    "domanda": "Che cos'è la capacità generica del giudice?",
+    "opzioni": [
+      "L'attribuzione degli affari penali al tribunale collegiale anziché al tribunale monocratico.",
+      "La conoscenza delle regole basilari del diritto da parte del giudice, ma non anche delle singole regole settoriali (es. materie specialistiche).",
+      "La nomina e l'immissione nel ruolo di quel giudice che ha superato il concorso in magistratura.",
+      "La regolare costituzione del giudice nell'ambito di un determinato procedimento penale."
+    ],
+    "corretta": 2,
+    "risposta": "La nomina e l'immissione nel ruolo di quel giudice che ha superato il concorso in magistratura.",
+    "id": 38
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il sistema attuale di assegnazione dei fascicoli e di rapporti all'interno degli uffici del pubblico ministero è classificabile come…",
+    "opzioni": [
+      "… sistema di personalizzazione delle funzioni.",
+      "… sistema di gerarchia attenuata.",
+      "… sistema di attribuzione naturale.",
+      "… sistema di turnazione casistico."
+    ],
+    "corretta": 1,
+    "risposta": "… sistema di gerarchia attenuata.",
+    "id": 39
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il pubblico ministero può essere ricusato?",
+    "opzioni": [
+      "No.",
+      "Sì, ma solo su richiesta della persona offesa.",
+      "No, a meno che non lo disponga il giudice.",
+      "Sì."
+    ],
+    "corretta": 0,
+    "risposta": "No.",
+    "id": 40
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quando la polizia giudiziaria può procedere d'iniziativa a perquisizione pesonale?",
+    "opzioni": [
+      "In caso di flagranza di reato.",
+      "No, mai.",
+      "Solamente in caso di evasione.",
+      "Sì, sempre."
+    ],
+    "corretta": 0,
+    "risposta": "In caso di flagranza di reato.",
+    "id": 41
+  },
+  {
+    "lezione": "001",
+    "domanda": "Che cosa vanta la polizia giudiziaria a dispetto della polizia di sicurezza?",
+    "opzioni": [
+      "Poteri coercitivi.",
+      "Poteri normativi.",
+      "Poteri disciplinari.",
+      "Poteri giudiziari."
+    ],
+    "corretta": 0,
+    "risposta": "Poteri coercitivi.",
+    "id": 42
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quando la persona nei cui confronti si svolgono le indagini (indagato) assume la qualifica di imputato?",
+    "opzioni": [
+      "Allorché la polizia giudiziaria arresta in flagrante il responsabile della condotta criminosa.",
+      "Allorché la persona offesa presenta querela presso le autorità, indicando quella determinata persona come autore del fatto-reato.",
+      "Allorché viene esercitata l'azione penale in negativo, tramite la richiesta di archiviazione.",
+      "Allorché viene esercitata l'azione penale in positivo, tramite la richiesta di rinvio a giudizio."
+    ],
+    "corretta": 3,
+    "risposta": "Allorché viene esercitata l'azione penale in positivo, tramite la richiesta di rinvio a giudizio.",
+    "id": 43
+  },
+  {
+    "lezione": "001",
+    "domanda": "Se un soggetto viene sentito come possibile testimone quando invece doveva essere sentito come indagato, le dichiarazioni che ha reso sono?",
+    "opzioni": [
+      "Nulle.",
+      "Inutilizzabili in assoluto.",
+      "Inammissibili.",
+      "Legittime solo se utilizzate contro altri, ma non contro chi le ha rese."
+    ],
+    "corretta": 1,
+    "risposta": "Inutilizzabili in assoluto.",
+    "id": 44
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il difensore d'ufficio può rifiutare di prestare il proprio incarico?",
+    "opzioni": [
+      "Sì, sempre.",
+      "Sì, in caso di crimini violenti o che scuotono la morale sociale.",
+      "No, salvo eccezioni.",
+      "No, mai."
+    ],
+    "corretta": 2,
+    "risposta": "No, salvo eccezioni.",
+    "id": 45
+  },
+  {
+    "lezione": "001",
+    "domanda": "È possibile farsi assistere fino a un massimo di quanti difensori?",
+    "opzioni": [
+      "Due.",
+      "Tre.",
+      "Quattro.",
+      "Cinque."
+    ],
+    "corretta": 0,
+    "risposta": "Due.",
+    "id": 46
+  },
+  {
+    "lezione": "001",
+    "domanda": "La parte civile è sempre anche persona offesa dal fatto-reato?",
+    "opzioni": [
+      "No, non necessariamente.",
+      "Sì.",
+      "Dipende dal tipo di reato; solamente per i reati meno gravi c'è questa corrispondenza.",
+      "No, mai."
+    ],
+    "corretta": 0,
+    "risposta": "No, non necessariamente.",
+    "id": 47
+  },
+  {
+    "lezione": "001",
+    "domanda": "Entro quale termine la parte civile deve costituirsi nei processi con udienza preliminare?",
+    "opzioni": [
+      "Entro la chiusura delle indagini preliminari.",
+      "Entro la pronuncia della sentenza di secondo grado.",
+      "Entro il compimento degli accertamenti relativi alla regolare costituzione delle parti in dibattimento.",
+      "Entro il compimento degli accertamenti relativi alla regolare costituzione delle parti in udienza preliminare."
+    ],
+    "corretta": 3,
+    "risposta": "Entro il compimento degli accertamenti relativi alla regolare costituzione delle parti in udienza preliminare.",
+    "id": 48
+  },
+  {
+    "lezione": "001",
+    "domanda": "Cosa succede se la persona offesa non presta il proprio consento alla costituzione dell'ente rappresentativo l'interesse leso dal reato nel processo?",
+    "opzioni": [
+      "L'ente viene ammesso comunque, se lo impone il giudice.",
+      "L'ente viene ammesso, ma con riserva di accettazione da parte dell'imputato.",
+      "L'ente in questione non viene ammesso, né altri enti potranno essere ammessi.",
+      "L'ente viene ammesso comunque, se lo richiede il pubblico ministero."
+    ],
+    "corretta": 2,
+    "risposta": "L'ente in questione non viene ammesso, né altri enti potranno essere ammessi.",
+    "id": 49
+  },
+  {
+    "lezione": "001",
+    "domanda": "Con il d.lgs. n. 231/2001 si supera la vecchia concezione giuridica secondo cui…",
+    "opzioni": [
+      "… societas delinquere non potest.",
+      "… societas delinquere potest.",
+      "… le società private sono (recte erano) tenute a supportare economicamente l'accusa pubblica.",
+      "… le società private non possono (recte potevano) supportare economicamente l'accusa pubblica."
+    ],
+    "corretta": 0,
+    "risposta": "… societas delinquere non potest.",
+    "id": 50
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale libro del codice di procedura penale disciplina in via generale gli atti del procedimento criminale?",
+    "opzioni": [
+      "ll secondo.",
+      "Il quarto.",
+      "Il primo.",
+      "Il terzo."
+    ],
+    "corretta": 0,
+    "risposta": "ll secondo.",
+    "id": 51
+  },
+  {
+    "lezione": "001",
+    "domanda": "Come avviene la notificazione degli atti in carcere?",
+    "opzioni": [
+      "Tramite il difensore dell'arrestato.",
+      "Si dà per già effettuata, in quanto l'accusato è detenuto.",
+      "Tramite il prossimo congiunto della persona ristretta nella sua libertà, che incontra il parente in carcere.",
+      "Tramite il direttore dell'istituto carcerario, o di chi ne fa le veci."
+    ],
+    "corretta": 3,
+    "risposta": "Tramite il direttore dell'istituto carcerario, o di chi ne fa le veci.",
+    "id": 52
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale atto documenta ciò che avviene (gli atti e le attività che si compiono) nel corso del procedimento penale?",
+    "opzioni": [
+      "L'ordinanza.",
+      "Il verbale.",
+      "Il decreto.",
+      "La memoria."
+    ],
+    "corretta": 1,
+    "risposta": "Il verbale.",
+    "id": 53
+  },
+  {
+    "lezione": "001",
+    "domanda": "L'inammissibilità può essere dichiarata…",
+    "opzioni": [
+      "… in primo grado e in appello, ma non anche in cassazione.",
+      "… solo su richiesta della difesa.",
+      "… in ogni stato e grado del procedimento.",
+      "… solo dal pubblico ministero."
+    ],
+    "corretta": 2,
+    "risposta": "… in ogni stato e grado del procedimento.",
+    "id": 54
+  },
+  {
+    "lezione": "001",
+    "domanda": "L'atto compiuto dopo il trascorrere di un termine ordinatorio è valido?",
+    "opzioni": [
+      "Sì.",
+      "Sì, purché l'atto in questione sia compiuto dalla persona offesa e non da altri.",
+      "No, a meno che non si tratti di un atto concernente proedimenti di mafia e assimilati.",
+      "No."
+    ],
+    "corretta": 0,
+    "risposta": "Sì.",
+    "id": 55
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale principio è alla base delle cause di invalidità degli atti?",
+    "opzioni": [
+      "Principio di reciprocità.",
+      "Principio di tassatività.",
+      "Principio di arbitrarietà.",
+      "Principio di economia processuale."
+    ],
+    "corretta": 1,
+    "risposta": "Principio di tassatività.",
+    "id": 56
+  },
+  {
+    "lezione": "001",
+    "domanda": "Ci sono due tipologie di abnormità - quali?",
+    "opzioni": [
+      "Strutturale e generale.",
+      "Strutturale e funzionale.",
+      "Funzionale e speciale.",
+      "Normativa ed esecutiva."
+    ],
+    "corretta": 1,
+    "risposta": "Strutturale e funzionale.",
+    "id": 57
+  },
+  {
+    "lezione": "001",
+    "domanda": "L'inutilizzabilità fisiologica…",
+    "opzioni": [
+      "… consente agli elementi raccolti durante le indagini preliminari di transitare in dibattimento, salvo eccezioni.",
+      "… è un tipo di inutilizzabilità che discende dalla violazione di un divieto probatorio espressamente stabilito dalla legge.",
+      "… impedisce che gli elementi raccolti durante le indagini preliminari transitino in dibattimento, salvo eccezioni.",
+      "… è un tipo di inutilizzabilità che deriva da quella patologica, allorché quest'ultima venga sanata."
+    ],
+    "corretta": 2,
+    "risposta": "… impedisce che gli elementi raccolti durante le indagini preliminari transitino in dibattimento, salvo eccezioni.",
+    "id": 58
+  },
+  {
+    "lezione": "001",
+    "domanda": "L'inosservanza della lingua italiana negli atti del procedimento comporta una nullità di che tipo?",
+    "opzioni": [
+      "Trascurabile.",
+      "Ordinaria.",
+      "Generale.",
+      "Speciale."
+    ],
+    "corretta": 2,
+    "risposta": "Generale.",
+    "id": 59
+  },
+  {
+    "lezione": "001",
+    "domanda": "Qual è la prova rappresentativa per eccellenza?",
+    "opzioni": [
+      "Il sequestro.",
+      "La perquisizione.",
+      "La testimonianza.",
+      "L'intercettazione."
+    ],
+    "corretta": 2,
+    "risposta": "La testimonianza.",
+    "id": 60
+  },
+  {
+    "lezione": "001",
+    "domanda": "La prova critica o indiziaria è un ragionamento inferenziale che dal fatto noto/dalla circostanza indiziante porta a ricavare l'esistenza di un fatto ignoto o da provare/un'ulteriore circostanza indiziante tramite…",
+    "opzioni": [
+      "… una somma algebrica degli elementi a disposizione, raccolti dagli inquirenti.",
+      "… una massima di esperienza o una legge scientifica.",
+      "Nessuna risposta è corretta.",
+      "… una rappresentazione da parte di un soggetto del procedimento penale."
+    ],
+    "corretta": 1,
+    "risposta": "… una massima di esperienza o una legge scientifica.",
+    "id": 61
+  },
+  {
+    "lezione": "001",
+    "domanda": "Ai sensi dell'art. 192 c.p.p., come devono essere gli indizi?",
+    "opzioni": [
+      "Oggettivi, parziali e pertinenti.",
+      "Plurimi e concordanti.",
+      "Gravi, precisi e concordanti.",
+      "Gravi e precisi."
+    ],
+    "corretta": 2,
+    "risposta": "Gravi, precisi e concordanti.",
+    "id": 62
+  },
+  {
+    "lezione": "001",
+    "domanda": "Di quante fasi di compone il procedimento probatorio?",
+    "opzioni": [
+      "Cinque.",
+      "Tre.",
+      "Due.",
+      "Quattro."
+    ],
+    "corretta": 3,
+    "risposta": "Quattro.",
+    "id": 63
+  },
+  {
+    "lezione": "001",
+    "domanda": "La prova viene ammessa dal giudice se presenta i requisiti indicati da quale disposizione del codice?",
+    "opzioni": [
+      "Art. 190 c.p.p.",
+      "Art. 183 c.p.p.",
+      "Art. 177 c.p.p.",
+      "Art. 166 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "Art. 190 c.p.p.",
+    "id": 64
+  },
+  {
+    "lezione": "001",
+    "domanda": "Su chi ricade, in primis, l'onere sostanziale della prova nel processo penale?",
+    "opzioni": [
+      "Sul giudice.",
+      "Sull'accusato.",
+      "Sul pubblico ministero.",
+      "Sul responsabile civile."
+    ],
+    "corretta": 2,
+    "risposta": "Sul pubblico ministero.",
+    "id": 65
+  },
+  {
+    "lezione": "001",
+    "domanda": "In base al d.lgs. n. 188/2021, attuativo della Direttiva 2016/343/UE (sulla presunzione di innocenza), l'accusato...",
+    "opzioni": [
+      "… deve essere coinvolto in ogni atto, ancorché segreto, svolto dal pubblico ministero.",
+      "… deve essere indiato come colpevole prematuramente.",
+      "… non deve essere coinvolto nel procedimento penale fintantoché non viene arrestato.",
+      "… non deve essere indicato come colpevole prematuramente."
+    ],
+    "corretta": 3,
+    "risposta": "… non deve essere indicato come colpevole prematuramente.",
+    "id": 66
+  },
+  {
+    "lezione": "001",
+    "domanda": "Il giudice, a differenza dello storico e dello scienziato, non può…",
+    "opzioni": [
+      "… fare ricorso a conoscenze scientifiche o storiche.",
+      "… far uso di massime di esperienza (id quod plerumque accidit).",
+      "… sospendere il giudizio (divieto di non liquet).",
+      "… ascoltare testimoni minori di età."
+    ],
+    "corretta": 2,
+    "risposta": "… sospendere il giudizio (divieto di non liquet).",
+    "id": 67
+  },
+  {
+    "lezione": "001",
+    "domanda": "Che differenza c'è tra mezzo di prova e mezzo di ricerca della prova?",
+    "opzioni": [
+      "Il mezzo di ricerca della prova permette di costruire nel processo la prova. Il mezzo di prova consente di acquisire proceduralmente una prova preesistente.",
+      "Il mezzo di ricerca della prova consente di introdurre nel procedimento prove atipiche, mentre il mezzo di prova non lo consente.",
+      "Il mezzo di prova permette di costruire nel processo la prova. Il mezzo di ricerca della prova consente di acquisire proceduralmente una prova preesistente.",
+      "Il mezzo di prova si esperisce durante le indagini preliminari mentre, viceversa, il mezzo di ricerca della prova si esperisce durante il dibattimento."
+    ],
+    "corretta": 2,
+    "risposta": "Il mezzo di prova permette di costruire nel processo la prova. Il mezzo di ricerca della prova consente di acquisire proceduralmente una prova preesistente.",
+    "id": 68
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale disposizione del codice prevede la c.d. prova atipica?",
+    "opzioni": [
+      "Art. 190 c.p.p.",
+      "Art. 189 c.p.p.",
+      "Art. 192 c.p.p.",
+      "Art. 191 c.p.p."
+    ],
+    "corretta": 1,
+    "risposta": "Art. 189 c.p.p.",
+    "id": 69
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale, tra questi requisiti, non è richiesto ai fini dell'ammissione della prova atipica?",
+    "opzioni": [
+      "Contraddittorio sulle modalità di acquisizione.",
+      "Idoneità all'accertamento dei fatti.",
+      "Consenso della persona offesa.",
+      "Rispetto della libertà morale della persona fisica fonte di prova."
+    ],
+    "corretta": 2,
+    "risposta": "Consenso della persona offesa.",
+    "id": 70
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale principio impedisce di aggirare surrettiziamente una normativa esistente in materia probatoria?",
+    "opzioni": [
+      "Principio di non alternatività.",
+      "Principio di invariabilità.",
+      "Principio di non sostituibilità.",
+      "Principio di antielusività."
+    ],
+    "corretta": 3,
+    "risposta": "Principio di antielusività.",
+    "id": 71
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale, tra le seguenti ipotesi, è un caso di prova atipica?",
+    "opzioni": [
+      "Ricognizione effettuata mediante cane.",
+      "Intercettazione della persona offesa.",
+      "Confronto tra imputato e testimone.",
+      "Perquisizione nei confronti del difensore."
+    ],
+    "corretta": 0,
+    "risposta": "Ricognizione effettuata mediante cane.",
+    "id": 72
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quanti step logico-argomentativi devono essere affrontati ai fini della concretizzazione della motivazione rafforzata sulla prova atipica?",
+    "opzioni": [
+      "Cinque.",
+      "Quattro.",
+      "Due.",
+      "Tre."
+    ],
+    "corretta": 3,
+    "risposta": "Tre.",
+    "id": 73
+  },
+  {
+    "lezione": "001",
+    "domanda": "Quale metodica valutativo-giustificativa è applicabile alla prova atipica?",
+    "opzioni": [
+      "La motivazione rafforzata.",
+      "La motivazione apodittica.",
+      "La motivazione manifesto.",
+      "La motivazione praeter legem."
+    ],
+    "corretta": 0,
+    "risposta": "La motivazione rafforzata.",
+    "id": 74
+  },
+  {
+    "lezione": "029",
+    "domanda": "Mentre si esamina il teste, possono essere adottate tecniche che influiscono sulla sua libertà di autodeterminazione?",
+    "opzioni": [
+      "Sì, ma solo se vi è consenso del teste.",
+      "No, mai.",
+      "No, eccezion fatta per la macchina della verità.",
+      "Sì."
+    ],
+    "corretta": 1,
+    "risposta": "No, mai.",
+    "id": 75
+  },
+  {
+    "lezione": "029",
+    "domanda": "Se si concretizza il privilegio contro l'autoincriminazione, l'esame testimoniale deve essere…",
+    "opzioni": [
+      "… interrotto.",
+      "… rimandato all'udienza successiva.",
+      "… svolto dal giudice soltanto e non più dalle parti.",
+      "… annullato integralmente."
+    ],
+    "corretta": 0,
+    "risposta": "… interrotto.",
+    "id": 76
+  },
+  {
+    "lezione": "029",
+    "domanda": "Chi, tra questi soggetti, è incompatibile come testimone?",
+    "opzioni": [
+      "Il mitomane.",
+      "Il responsabile civile.",
+      "La polizia giudiziaria.",
+      "Il minore di anni sedici."
+    ],
+    "corretta": 1,
+    "risposta": "Il responsabile civile.",
+    "id": 77
+  },
+  {
+    "lezione": "030",
+    "domanda": "Quale articolo del codice penale prevede una causa di non punibilità laddove si dica il falso per esservi stati costretti dalla necessità di salvare sé o un prossimo congiunto da un grave e inevitabile nocumento nella libertà e nell'onore?",
+    "opzioni": [
+      "Art. 388 c.p.",
+      "Art. 366 c.p.",
+      "Art. 372 c.p.",
+      "Art. 384 c.p."
+    ],
+    "corretta": 3,
+    "risposta": "Art. 384 c.p.",
+    "id": 78
+  },
+  {
+    "lezione": "030",
+    "domanda": "Il prossimo congiunto dell'imputato può astenersi dal deporre?",
+    "opzioni": [
+      "No, a meno che sia il figlio/la figlia dell'imputato.",
+      "No.",
+      "Sì, deve.",
+      "Sì, ma se decide di deporre deve farlo con obbligo di verità."
+    ],
+    "corretta": 3,
+    "risposta": "Sì, ma se decide di deporre deve farlo con obbligo di verità.",
+    "id": 79
+  },
+  {
+    "lezione": "030",
+    "domanda": "Quale, tra questi professionisti, vanta il segreto professionale ex art. 200 c.p.p.?",
+    "opzioni": [
+      "Lo psicologo.",
+      "Il dirigente bancario.",
+      "L'imprenditore.",
+      "Il notaio."
+    ],
+    "corretta": 3,
+    "risposta": "Il notaio.",
+    "id": 80
+  },
+  {
+    "lezione": "030",
+    "domanda": "Se il testimone indiretto, laddove richiesto, non indica la fonte diretta, quale sanzione colpisce la testimonianza resa?",
+    "opzioni": [
+      "Inutilizzabilità.",
+      "Decadenza.",
+      "Insammissibilità.",
+      "Nullità."
+    ],
+    "corretta": 0,
+    "risposta": "Inutilizzabilità.",
+    "id": 81
+  },
+  {
+    "lezione": "031",
+    "domanda": "Secondo quale scuola di pensiero ciò che dice il testimone disinteressato deve sempre presumersi come veridico?",
+    "opzioni": [
+      "Scuola positiva.",
+      "Scuola normale.",
+      "Scuola legalistica.",
+      "Scuola classica."
+    ],
+    "corretta": 3,
+    "risposta": "Scuola classica.",
+    "id": 82
+  },
+  {
+    "lezione": "032",
+    "domanda": "Come viene anche chiamato l'imputato che rende dichiarazioni ex art. 210 c.p.p.?",
+    "opzioni": [
+      "Testimato.",
+      "Rappresentato.",
+      "Indagato.",
+      "Impumone."
+    ],
+    "corretta": 3,
+    "risposta": "Impumone.",
+    "id": 83
+  },
+  {
+    "lezione": "032",
+    "domanda": "La parte civile può essere sentita con l'esame delle parti?",
+    "opzioni": [
+      "Sì, a prescindere dal fatto che venga citata come testimone.",
+      "Sì, ma solo se non viene citata come testimone.",
+      "No, mai.",
+      "No, a meno che non lo richieda."
+    ],
+    "corretta": 1,
+    "risposta": "Sì, ma solo se non viene citata come testimone.",
+    "id": 84
+  },
+  {
+    "lezione": "032",
+    "domanda": "La parte ha facoltà di mentire durante l'esame?",
+    "opzioni": [
+      "No, mai.",
+      "No, salvo sia stata calunniata.",
+      "Sì, sempre.",
+      "Sì, salvo non commetta calunnia o simulazione di reato."
+    ],
+    "corretta": 3,
+    "risposta": "Sì, salvo non commetta calunnia o simulazione di reato.",
+    "id": 85
+  },
+  {
+    "lezione": "033",
+    "domanda": "Quale garanzia è assicurata al testimone assistito?",
+    "opzioni": [
+      "Il diritto a non essere adiuvato dal difensore.",
+      "La presenza del difensore.",
+      "La facoltà di rimanere in silenzio sulle dichiarazioni cocernenti la responsabilità altrui.",
+      "La possibilità di non presentarsi a testimoniare."
+    ],
+    "corretta": 1,
+    "risposta": "La presenza del difensore.",
+    "id": 86
+  },
+  {
+    "lezione": "033",
+    "domanda": "L'imputato connesso forte può essere ascoltato come testimone assistito?",
+    "opzioni": [
+      "No.",
+      "Dipende dalla sua volontà.",
+      "Dipende dal reato oggetto di accertamento.",
+      "Sì."
+    ],
+    "corretta": 0,
+    "risposta": "No.",
+    "id": 87
+  },
+  {
+    "lezione": "034",
+    "domanda": "I confronti, le ricognizioni e gli esperimenti giudiziali, a differenza degli altri mezzi di prova, si caratterizzano poiché il giudice ha - al riguardo, nel loro esercizio - un potere...",
+    "opzioni": [
+      "… di direzione.",
+      "… di normazione.",
+      "… di valutazione.",
+      "… di revoca ad nutum."
+    ],
+    "corretta": 0,
+    "risposta": "… di direzione.",
+    "id": 88
+  },
+  {
+    "lezione": "035",
+    "domanda": "Il perito è vincolato dall'obbligo di verità?",
+    "opzioni": [
+      "No.",
+      "Sì.",
+      "No, a meno che ci siano i consulenti tecnici nominati dalle parti.",
+      "Sì, ma solo se ci sono anche i consulenti tecnici nominati dalle parti."
+    ],
+    "corretta": 1,
+    "risposta": "Sì.",
+    "id": 89
+  },
+  {
+    "lezione": "036",
+    "domanda": "Come fa il giurista a superare il c.d. paradosso di Taruffo? Cioè, come può il giurista, che chiede aiuto allo specialista (perito/consulente tecnico di parte), essere poi in grado di valutare la bontà di ciò che l'esperto gli riferisce?",
+    "opzioni": [
+      "Prediligendo la soluzione meno favorevole all'imputato.",
+      "Rimettendosi pedissequamente alle parole dell'esperto.",
+      "Ragionando sul metodo specialistico impiegato dall'esperto.",
+      "Facendosi aiutare dall'intelligenza artificiale a comprendere ciò che l'esperto dice."
+    ],
+    "corretta": 2,
+    "risposta": "Ragionando sul metodo specialistico impiegato dall'esperto.",
+    "id": 90
+  },
+  {
+    "lezione": "037",
+    "domanda": "Quando è utilizzabile il documento dichiarativo anonimo è nel processo penale?",
+    "opzioni": [
+      "Mai.",
+      "Solamente se cessa di essere anonimo.",
+      "Soltanto se è corpo del reato.",
+      "Se è corpo del reato oppure se proviene comunque dall'imputato."
+    ],
+    "corretta": 3,
+    "risposta": "Se è corpo del reato oppure se proviene comunque dall'imputato.",
+    "id": 91
+  },
+  {
+    "lezione": "037",
+    "domanda": "Le sentenze irrevocabili devono essere valutate a norma degli artt. ...",
+    "opzioni": [
+      "… 187 e 192, co. 3 c.p.p.",
+      "… 188 e 189 c.p.p.",
+      "… 185 e 186 c.p.p.",
+      "… 191 e 194 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "… 187 e 192, co. 3 c.p.p.",
+    "id": 92
+  },
+  {
+    "lezione": "038",
+    "domanda": "Quale legge ha introdotto significative novità in tema di mezzi di ricerca della prova informatici?",
+    "opzioni": [
+      "L. n. 48 del 2008.",
+      "L. n. 63 del 2001.",
+      "L. n. 103 del 2017.",
+      "L. n. 67 del 2014."
+    ],
+    "corretta": 0,
+    "risposta": "L. n. 48 del 2008.",
+    "id": 93
+  },
+  {
+    "lezione": "039",
+    "domanda": "La polizia giudiziaria può procedere a perquisizione personale di propria iniziativa…",
+    "opzioni": [
+      "… se la persona consegna la cosa che le viene richiesta.",
+      "… ad libitum.",
+      "… in flagranza di reato.",
+      "… solamente se l'agente di p.g. lo comanda all'ufficiale di p.g."
+    ],
+    "corretta": 2,
+    "risposta": "… in flagranza di reato.",
+    "id": 94
+  },
+  {
+    "lezione": "039",
+    "domanda": "Ai sensi dell'art. 120 c.p.p., chi non può assistere la persona nei cui confronti si sta compiendo quell'atto del procedimento (es. ispezione, perquisizione, sequestro ecc.)?",
+    "opzioni": [
+      "Il difensore.",
+      "Il minore degli anni quattordici.",
+      "Le persone in passato indagate per reati simili.",
+      "Il minore degli anni sedici."
+    ],
+    "corretta": 1,
+    "risposta": "Il minore degli anni quattordici.",
+    "id": 95
+  },
+  {
+    "lezione": "040",
+    "domanda": "Quali sono i presupposti applicativi delle intercettazioni in caso di reati gravi (mafia e assimilati)?",
+    "opzioni": [
+      "Nessuna risposta è corretta.",
+      "Gravi indizi di reato e assoluta indispensabilità ai fini della prosecuzione delle indagini.",
+      "Necessità che sia in corso di svolgimento il fatto-reato per cui sono state disposte le intercettazioni.",
+      "Sufficienti indizi di reato e necessità ai fini della prosecuzione delle indagii."
+    ],
+    "corretta": 3,
+    "risposta": "Sufficienti indizi di reato e necessità ai fini della prosecuzione delle indagii.",
+    "id": 96
+  },
+  {
+    "lezione": "040",
+    "domanda": "Le intercettazioni ambientali in caso di reati comuni presuppongono che…",
+    "opzioni": [
+      "… nel luogo intercettato sia in corso di svolgimento l'attività criminosa.",
+      "… le utenze oggetto di intercettazione appartengano a parlamentari.",
+      "… il gestore della rete telefonica dia il consenso alla captazione.",
+      "… i soggetti intercettati siano appartenenti a un'associazione mafiosa."
+    ],
+    "corretta": 0,
+    "risposta": "… nel luogo intercettato sia in corso di svolgimento l'attività criminosa.",
+    "id": 97
+  },
+  {
+    "lezione": "041",
+    "domanda": "Quando il c.d. agente segreto attrezzato per il suono non configura una prova atipica ma è inquadrabile entro/sotto la disciplina delle intercettazioni?",
+    "opzioni": [
+      "Quando c'è il terzo orecchio occulto, durante la captazione.",
+      "Quando gli strumenti di captazione sono stati acquistati direttamente dal soggetto intercettante.",
+      "Quando non c'è il terzo orecchio occulto, durante la captazione.",
+      "Quando gli strumenti di captazione sono stati forniti dalla polizia giudiziaria."
+    ],
+    "corretta": 0,
+    "risposta": "Quando c'è il terzo orecchio occulto, durante la captazione.",
+    "id": 98
+  },
+  {
+    "lezione": "042",
+    "domanda": "È applicabile lo schema della motivazione rafforzata alle videoriprese?",
+    "opzioni": [
+      "No.",
+      "Lo sarà a partire dal 2030.",
+      "Sì.",
+      "Soltanto a partire dal 2022."
+    ],
+    "corretta": 2,
+    "risposta": "Sì.",
+    "id": 99
+  },
+  {
+    "lezione": "043",
+    "domanda": "Quale, tra le seguenti caratteristiche, è estranea al tema delle misure cautelari?",
+    "opzioni": [
+      "Prognosi di colpevolezza allo stato degli atti.",
+      "Giurisdizionalità.",
+      "Strumentalità.",
+      "Sospensione dell'esecuzione fino a condanna definitiva."
+    ],
+    "corretta": 3,
+    "risposta": "Sospensione dell'esecuzione fino a condanna definitiva.",
+    "id": 100
+  },
+  {
+    "lezione": "043",
+    "domanda": "Quali sono le misure cautelari reali?",
+    "opzioni": [
+      "Sequestro preventivo e sequestro normativo.",
+      "Sequestro conservativo e sequestro preventivo.",
+      "Sequestro probatorio e sequestro conservativo.",
+      "Sequestro probatorio e sequestro giurisprudenziale."
+    ],
+    "corretta": 1,
+    "risposta": "Sequestro conservativo e sequestro preventivo.",
+    "id": 101
+  },
+  {
+    "lezione": "044",
+    "domanda": "Il pericolo di fuga essere attuale e…",
+    "opzioni": [
+      "… confessato.",
+      "… dichiarato.",
+      "… concreto.",
+      "… previsto."
+    ],
+    "corretta": 2,
+    "risposta": "… concreto.",
+    "id": 102
+  },
+  {
+    "lezione": "044",
+    "domanda": "Quale, tra questi presupposti, non è un requisito applicativo delle misure cautelari personali?",
+    "opzioni": [
+      "Opinabilità cautelare.",
+      "Criteri di scelta della misura.",
+      "Condizioni generali di applicabilità.",
+      "Esigenze cautelari."
+    ],
+    "corretta": 0,
+    "risposta": "Opinabilità cautelare.",
+    "id": 103
+  },
+  {
+    "lezione": "044",
+    "domanda": "Qual è il quantum di pena minimo per applicare una misura cautelare personale?",
+    "opzioni": [
+      "1 anno e 6 mesi.",
+      "2 anni.",
+      "3 anni.",
+      "2 anni e 6 mesi."
+    ],
+    "corretta": 2,
+    "risposta": "3 anni.",
+    "id": 104
+  },
+  {
+    "lezione": "044",
+    "domanda": "Chi applica la misura cautelare?",
+    "opzioni": [
+      "La polizia giudiziaria.",
+      "La persona offesa.",
+      "Il giudice che procede.",
+      "Il pubblico ministero."
+    ],
+    "corretta": 2,
+    "risposta": "Il giudice che procede.",
+    "id": 105
+  },
+  {
+    "lezione": "045",
+    "domanda": "Quale, tra questi termini, non rappresenta un termini di durata massima delle misure cautelari?",
+    "opzioni": [
+      "Termine finale di fase.",
+      "Termine caducatorio.",
+      "Termine complessivo.",
+      "Termine intermedio."
+    ],
+    "corretta": 1,
+    "risposta": "Termine caducatorio.",
+    "id": 106
+  },
+  {
+    "lezione": "045",
+    "domanda": "Quali sono le impugnazioni esperibili contro le misure cautelari personali?",
+    "opzioni": [
+      "Appello e ricorso per cassazione.",
+      "Riesame e appello.",
+      "Riesame e ricorso per cassazione.",
+      "Riesame, appello e ricorso per cassazione."
+    ],
+    "corretta": 3,
+    "risposta": "Riesame, appello e ricorso per cassazione.",
+    "id": 107
+  },
+  {
+    "lezione": "046",
+    "domanda": "Il giudice può convalidare l'arresto o il fermo e non disporre la misura cautelare?",
+    "opzioni": [
+      "Solo nei confronti di reati perseguibili a querela.",
+      "Solo nei confronti di reati perseguibili d'ufficio.",
+      "Sì.",
+      "No."
+    ],
+    "corretta": 2,
+    "risposta": "Sì.",
+    "id": 108
+  },
+  {
+    "lezione": "046",
+    "domanda": "Quando il privato cittadino può disporre l'arresto di una persona?",
+    "opzioni": [
+      "Nelle ipotesi di arresto facoltativo, per fatti di reato procedibili d'ufficio commessi in flagranza.",
+      "Nelle ipotesi di arresto facoltativo, per fatti di reato procedibili a querela commessi in flagranza.",
+      "Nelle ipotesi di arresto obbligatorio, per fatti di reato procedibili d'ufficio commessi in flagranza.",
+      "Nelle ipotesi di arresto obbligatorio, per fatti di reato procedibili a querela commessi in flagranza."
+    ],
+    "corretta": 2,
+    "risposta": "Nelle ipotesi di arresto obbligatorio, per fatti di reato procedibili d'ufficio commessi in flagranza.",
+    "id": 109
+  },
+  {
+    "lezione": "046",
+    "domanda": "Entro quante ore l'arrestato deve essere messo a disposizione del p.m. da parte della p.g.?",
+    "opzioni": [
+      "96 ore.",
+      "24 ore.",
+      "72 ore.",
+      "48 ore."
+    ],
+    "corretta": 1,
+    "risposta": "24 ore.",
+    "id": 110
+  },
+  {
+    "lezione": "047",
+    "domanda": "Di quanti gradi di giudizio si compone l'accertamento processuale penale, all'interno del nostro ordinamento?",
+    "opzioni": [
+      "Due.",
+      "Tre.",
+      "Quattro.",
+      "Uno."
+    ],
+    "corretta": 1,
+    "risposta": "Tre.",
+    "id": 111
+  },
+  {
+    "lezione": "047",
+    "domanda": "Ai sensi di quale disposizione costituzionale l'autorità giudiziaria (spec. il p.m.) dispone della polizia giudiziaria?",
+    "opzioni": [
+      "Art. 111 Cost.",
+      "Art. 101 Cost.",
+      "Art. 109 Cost.",
+      "Art. 105 Cost."
+    ],
+    "corretta": 2,
+    "risposta": "Art. 109 Cost.",
+    "id": 112
+  },
+  {
+    "lezione": "047",
+    "domanda": "Chi è il dominus delle indagini preliminari?",
+    "opzioni": [
+      "L'indagato.",
+      "La persona offesa.",
+      "Il pubblico ministero.",
+      "Il giudice per le indagini preliminari."
+    ],
+    "corretta": 2,
+    "risposta": "Il pubblico ministero.",
+    "id": 113
+  },
+  {
+    "lezione": "048",
+    "domanda": "Quale, tra le seguenti, non è una finalità delle indagini preliminari?",
+    "opzioni": [
+      "Condividere l'avvenuta commissione del fatto-reato con l'intera comunità sociale, tramite il processo mediatico.",
+      "Svolgere gli accertamenti necessari per assumere determinazioni inerenti all'esercizio dell'azione penale.",
+      "Adottare provvedimenti limitativi della libertà e dei diritti fondamentali della persona.",
+      "Raccogliere elementi che, in ipotesi eccezionali (v. art. 111, co. 5 Cost.), potranno essere utilizzati in dibattimento."
+    ],
+    "corretta": 0,
+    "risposta": "Condividere l'avvenuta commissione del fatto-reato con l'intera comunità sociale, tramite il processo mediatico.",
+    "id": 114
+  },
+  {
+    "lezione": "048",
+    "domanda": "Il giudice per le indagini preliminari ha una giurisdizione…",
+    "opzioni": [
+      "… assoluta.",
+      "… raddoppiata.",
+      "… dimezzata.",
+      "… semipiena."
+    ],
+    "corretta": 3,
+    "risposta": "… semipiena.",
+    "id": 115
+  },
+  {
+    "lezione": "049",
+    "domanda": "Entro quanto il pubblico ministero deve risolversi ed esercitare l'azione penale (in negativo o in positivo), dopo che sono scaduti i termini di ssvolgimento indagini?",
+    "opzioni": [
+      "8 mesi.",
+      "5 mesi.",
+      "3 mesi.",
+      "7 mesi."
+    ],
+    "corretta": 2,
+    "risposta": "3 mesi.",
+    "id": 116
+  },
+  {
+    "lezione": "049",
+    "domanda": "Qual è il termine di svolgimento ordinario delle indagini nel caso di reati contravvenzionali?",
+    "opzioni": [
+      "1 anno.",
+      "6 mesi.",
+      "2 anni.",
+      "1 anno e 6 mesi."
+    ],
+    "corretta": 1,
+    "risposta": "6 mesi.",
+    "id": 117
+  },
+  {
+    "lezione": "049",
+    "domanda": "Se un atto viene raccolto dopo che sono scaduti i termini per lo svolgimento delle indagini preliminari, cosa succede?",
+    "opzioni": [
+      "Tale atto è comunque utilizzabile.",
+      "Tale atto è efficace a seconda del soggetto a cui si rivolge.",
+      "Tale atto è inutiilizzabile.",
+      "Può essere riabilitato ex post."
+    ],
+    "corretta": 2,
+    "risposta": "Tale atto è inutiilizzabile.",
+    "id": 118
+  },
+  {
+    "lezione": "049",
+    "domanda": "In che modello/registro delle notizie di reato devono essere iscritte le notitiae criminis anonime?",
+    "opzioni": [
+      "Modello 45.",
+      "Modello 46.",
+      "Modello 44.",
+      "Modello 21."
+    ],
+    "corretta": 1,
+    "risposta": "Modello 46.",
+    "id": 119
+  },
+  {
+    "lezione": "050",
+    "domanda": "Il medico è sempre obbligato a refertare?",
+    "opzioni": [
+      "No, se non intende farlo.",
+      "Sì, se medico privato.",
+      "Sì, se medico pubblico.",
+      "No, se sta curando la persona offesa."
+    ],
+    "corretta": 1,
+    "risposta": "Sì, se medico privato.",
+    "id": 120
+  },
+  {
+    "lezione": "050",
+    "domanda": "Il privato è obbligato a denunciare i fatti-reato di cui viene a conoscenza?",
+    "opzioni": [
+      "Sì, ma soltanto reati che lo riguardano personalmente.",
+      "No, salvo eccezioni.",
+      "No, mai.",
+      "Sì, sempre."
+    ],
+    "corretta": 1,
+    "risposta": "No, salvo eccezioni.",
+    "id": 121
+  },
+  {
+    "lezione": "050",
+    "domanda": "Qual è la caratteristica differenziale principale dell'informativa di reato rispetto alla notizia di reato?",
+    "opzioni": [
+      "La sua fidefacenza.",
+      "La sua arbitrarietà.",
+      "La sua soggettività.",
+      "La sua impersonalità."
+    ],
+    "corretta": 0,
+    "risposta": "La sua fidefacenza.",
+    "id": 122
+  },
+  {
+    "lezione": "051",
+    "domanda": "Ai sensi di quale disposizione codicistica le indagini preliminari sono, di regola, segrete?",
+    "opzioni": [
+      "Art. 329 c.p.p.",
+      "Art. 358 c.p.p.",
+      "Art. 333 c.p.p.",
+      "Art. 347 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "Art. 329 c.p.p.",
+    "id": 123
+  },
+  {
+    "lezione": "051",
+    "domanda": "Che cos'è un atto a sorpresa?",
+    "opzioni": [
+      "Un atto al quale il difensore ha facoltà di assistere, senza però essere preavvisato del suo compimento.",
+      "Un atto a cui il difensore deve obbligatoriamente assistere.",
+      "Un atto al quale il difensore non ha facoltà di assistere, e difatti non viene preavvisato del suo compimento.",
+      "Un atto con il quale il pubblico ministero adotta, a sorpresa appunto, un provvedimento favorevole all'accusato."
+    ],
+    "corretta": 0,
+    "risposta": "Un atto al quale il difensore ha facoltà di assistere, senza però essere preavvisato del suo compimento.",
+    "id": 124
+  },
+  {
+    "lezione": "051",
+    "domanda": "Di regola, almeno quante ore prima del compimento dell'atto garantito deve essere avvisato il difensore?",
+    "opzioni": [
+      "72 ore.",
+      "24 ore.",
+      "96 ore.",
+      "48 ore."
+    ],
+    "corretta": 1,
+    "risposta": "24 ore.",
+    "id": 125
+  },
+  {
+    "lezione": "052",
+    "domanda": "La polizia giudiziaria, nello svolgimento della propria attività, può avvalersi di ausiliari?",
+    "opzioni": [
+      "Su autorizzazione dell'indagato.",
+      "Sì.",
+      "Su segnalazione della persona offesa.",
+      "No."
+    ],
+    "corretta": 1,
+    "risposta": "Sì.",
+    "id": 126
+  },
+  {
+    "lezione": "052",
+    "domanda": "Se l'identificazione non è particolarmente complessa, quante ore può essere trattenuto il soggetto da identificare?",
+    "opzioni": [
+      "48 ore.",
+      "12 ore.",
+      "72 ore.",
+      "24 ore."
+    ],
+    "corretta": 1,
+    "risposta": "12 ore.",
+    "id": 127
+  },
+  {
+    "lezione": "053",
+    "domanda": "Se l'accertamento tecnico è irripetibile, ai sensi dell'art. 360 c.p.p….",
+    "opzioni": [
+      "… devono essere coinvolte solo le autorità locali.",
+      "… può essere svolto solamente su istanza del giudice.",
+      "… devono essere coinvolte tutte le parti interessate.",
+      "... Il verbale che documenta tale attività non confluisce nel fascicolo dibattimentale."
+    ],
+    "corretta": 2,
+    "risposta": "… devono essere coinvolte tutte le parti interessate.",
+    "id": 128
+  },
+  {
+    "lezione": "053",
+    "domanda": "Se è la p.g. a svolgere l'interrogatorio il difensore dell'indagato interrogato deve essere necessariamente presente.",
+    "opzioni": [
+      "No, a meno che non lo richieda il giudice.",
+      "Dipende dal tipo di reato per cui si procede.",
+      "Falso.",
+      "Vero."
+    ],
+    "corretta": 3,
+    "risposta": "Vero.",
+    "id": 129
+  },
+  {
+    "lezione": "054",
+    "domanda": "Presso quale cancelleria deve essere presentata la domanda di incidente probatorio?",
+    "opzioni": [
+      "Cancelleria della corte di appello.",
+      "Cancelleria g.i.p./.g.u.p.",
+      "Cancelleria della Cassazione.",
+      "Cancelleria del giudice di pace."
+    ],
+    "corretta": 1,
+    "risposta": "Cancelleria g.i.p./.g.u.p.",
+    "id": 130
+  },
+  {
+    "lezione": "054",
+    "domanda": "Le ipotesi di incidente probatorio previste dall'art. 392 c.p.p….",
+    "opzioni": [
+      "… sono invocabili soltanto dalla difesa.",
+      "… sono tassative.",
+      "… sono estendibili analogicamente.",
+      "… sono di matrice giurisprudenziale."
+    ],
+    "corretta": 1,
+    "risposta": "… sono tassative.",
+    "id": 131
+  },
+  {
+    "lezione": "055",
+    "domanda": "A cosa servono i criteri di priorità?",
+    "opzioni": [
+      "A imporre la retrodatazione dei procedimenti penali non trattati in via prioritaria.",
+      "Nessuna risposta è corretta.",
+      "A selezionare le notizie di reato da trattare con precedenza rispetto alle altre.",
+      "A individuare quale pubblico ministero ha la priorità nel trattare determinati fascicoli."
+    ],
+    "corretta": 2,
+    "risposta": "A selezionare le notizie di reato da trattare con precedenza rispetto alle altre.",
+    "id": 132
+  },
+  {
+    "lezione": "055",
+    "domanda": "Quale, tra le seguenti, non è una caratteristica dell'azione penale (all'interno dell'attuale ordinamento giuridico italiano)?",
+    "opzioni": [
+      "Procedibilità d'ufficio.",
+      "Discrezionalità.",
+      "Irretrattabilità.",
+      "Obbligatorietà."
+    ],
+    "corretta": 1,
+    "risposta": "Discrezionalità.",
+    "id": 133
+  },
+  {
+    "lezione": "055",
+    "domanda": "L'actio poenalis può essere esercitata in due modi: quali?",
+    "opzioni": [
+      "Obbligatoriamente o facoltativamente, a seconda dei reati.",
+      "Dinanzi al giudice o dinanzi alla persona offesa.",
+      "In udienza pubblica o segretamente presso gli uffici della procura.",
+      "In positivo o in negativo, davanti al g.u.p. o davanti al g.i.p."
+    ],
+    "corretta": 3,
+    "risposta": "In positivo o in negativo, davanti al g.u.p. o davanti al g.i.p.",
+    "id": 134
+  },
+  {
+    "lezione": "056",
+    "domanda": "Quale atto deve essere notificato all'indagato e al suo difensore se si decide di esercitare in positivo l'actio poenalis?",
+    "opzioni": [
+      "L'avviso di sospensione del procedimento penale.",
+      "L'avviso di fissazione dell'udienza dibattimentale.",
+      "L'avviso di conclusione delle indagini preliminari.",
+      "L'avviso di avvio delle indagini preliminari."
+    ],
+    "corretta": 2,
+    "risposta": "L'avviso di conclusione delle indagini preliminari.",
+    "id": 135
+  },
+  {
+    "lezione": "056",
+    "domanda": "Dinanzi a quale giudice si esercita l'azione penale in positivo, con la richiesta di rinvio a giudizio?",
+    "opzioni": [
+      "G.i.p.",
+      "P.m.",
+      "G.u.p.",
+      "Giudice d'appello."
+    ],
+    "corretta": 2,
+    "risposta": "G.u.p.",
+    "id": 136
+  },
+  {
+    "lezione": "056",
+    "domanda": "Dinanzi a quale giudice si esercita l'azione penale in negativo, con la richiesta di archiviazione?",
+    "opzioni": [
+      "G.i.p.",
+      "P.m.",
+      "Giudice d'appello.",
+      "G.u.p."
+    ],
+    "corretta": 0,
+    "risposta": "G.i.p.",
+    "id": 137
+  },
+  {
+    "lezione": "057",
+    "domanda": "Se si ritiene che il fatto non sia previsto dalla legge come reato occorre chiedere al giudice l'adozione di quale decisione?",
+    "opzioni": [
+      "Rinvio a giudizio.",
+      "Archiviazione.",
+      "Rinnovazione delle notificazioni.",
+      "Sospensione del procedimento."
+    ],
+    "corretta": 1,
+    "risposta": "Archiviazione.",
+    "id": 138
+  },
+  {
+    "lezione": "057",
+    "domanda": "La richiesta di archiviazione può essere avanzata…",
+    "opzioni": [
+      "… per motivi di fatto e/o per motivi di diritto.",
+      "… al g.u.p. o/e al giudice dibattimentale.",
+      "… per inerzia e/o per indisposizione.",
+      "… oralmente e/o per iscritto."
+    ],
+    "corretta": 0,
+    "risposta": "… per motivi di fatto e/o per motivi di diritto.",
+    "id": 139
+  },
+  {
+    "lezione": "057",
+    "domanda": "Se viene imposta la formulazione della c.d. imputazione coatta, chi è che provvedere a stendere il capo di imputazione?",
+    "opzioni": [
+      "La persona offesa.",
+      "L'imputato.",
+      "Il pubblico ministero.",
+      "Il giudice."
+    ],
+    "corretta": 2,
+    "risposta": "Il pubblico ministero.",
+    "id": 140
+  },
+  {
+    "lezione": "058",
+    "domanda": "Il diritto di difesa è esercitabile…",
+    "opzioni": [
+      "… se il pubblico ministero ne consente l'esercizio.",
+      "… in ogni stato e grado del procedimento e pure al di fuori di esso.",
+      "… solamente in giudizio.",
+      "… se la persona offesa non si oppone al suo esercizio."
+    ],
+    "corretta": 1,
+    "risposta": "… in ogni stato e grado del procedimento e pure al di fuori di esso.",
+    "id": 141
+  },
+  {
+    "lezione": "058",
+    "domanda": "Può il difensore, al fine di tutelare il proprio assistito, produrre in giudizio il verbale dell'intervista difensiva dopo aver eliminato dallo stesso le risposte sconvenienti (per la persona che difende) alle domande poste al dichiarante?",
+    "opzioni": [
+      "Sì, può farlo liberamente.",
+      "No, a meno che non si tratti di reati sessuali.",
+      "Sì, ma solamente se si tratta di reati di mafia o assimilati.",
+      "No. Se lo fa, commette reato."
+    ],
+    "corretta": 3,
+    "risposta": "No. Se lo fa, commette reato.",
+    "id": 142
+  },
+  {
+    "lezione": "059",
+    "domanda": "Qual è la ratio di fondo della disciplina di cui agli artt. 420 ss. c.p.p.?",
+    "opzioni": [
+      "Permettere alla persona offesa di procedere anche in contumacia dell'accusato, ma di ottenere ugualmente il risarcimento dei danni patiti.",
+      "Consentire al pubblico ministero di condannare direttamente in udienza preliminare l'accusato del fatto-reato.",
+      "Garantire al giudice di procedere nel caso in cui il pubblico ministero e la persona offesa siano presenti in giudizio, anche se poi è legittimamente assente l'imputato.",
+      "Assicurare all'imputato la conoscenza effettiva della vocatio in iudicium, ossia della citazione a giudizio/ dell'esistenza del processo a suo carico."
+    ],
+    "corretta": 3,
+    "risposta": "Assicurare all'imputato la conoscenza effettiva della vocatio in iudicium, ossia della citazione a giudizio/ dell'esistenza del processo a suo carico.",
+    "id": 143
+  },
+  {
+    "lezione": "059",
+    "domanda": "Qual è la funzione principale dell'udienza preliminare?",
+    "opzioni": [
+      "Quantificare il danno subito dalla parte civile, offesa dal fatto-reato.",
+      "Verificare la legittimità della misura cautelare emessa nei confronti del soggetto cautelato.",
+      "Far sì che in dibattimento non giungano \"imputazioni azzardate\".",
+      "Restituire gli atti al pubblico ministero perché eserciti nuovamente l'azione penale."
+    ],
+    "corretta": 2,
+    "risposta": "Far sì che in dibattimento non giungano \"imputazioni azzardate\".",
+    "id": 144
+  },
+  {
+    "lezione": "059",
+    "domanda": "L'udienza preliminare è la fase intermedia del procedimento penale, posta tra quali fasi?",
+    "opzioni": [
+      "Giudizio di appello e giudizio di cassazione.",
+      "Indagini preliminari e giudizio/dibattimento.",
+      "Giudizio/dibattimento (di primo grado) e giudizio di appello.",
+      "Giudizio/dibattimento (di primo grado) e giudizio di cassazione."
+    ],
+    "corretta": 1,
+    "risposta": "Indagini preliminari e giudizio/dibattimento.",
+    "id": 145
+  },
+  {
+    "lezione": "060",
+    "domanda": "Se il giudice si accorge che l'imputazione non è formulata in maniera chiara e precisa, cosa è tenuto a fare?",
+    "opzioni": [
+      "Insistere affinché l'imputato la corregga.",
+      "Modificarla egli stesso.",
+      "Sollecitare la persona offesa a risistemarla.",
+      "Invitare il pubblico ministero a precisarla."
+    ],
+    "corretta": 3,
+    "risposta": "Invitare il pubblico ministero a precisarla.",
+    "id": 146
+  },
+  {
+    "lezione": "060",
+    "domanda": "Come viene redatto, di regola, il verbale d'udienza nella fase dell'udienza preliminare?",
+    "opzioni": [
+      "Sempre con riproduzione fonografica e audiovisiva.",
+      "In forma riassuntiva.",
+      "Integralmente.",
+      "A discrezione del pubblico ministero."
+    ],
+    "corretta": 1,
+    "risposta": "In forma riassuntiva.",
+    "id": 147
+  },
+  {
+    "lezione": "060",
+    "domanda": "Quante volte sono ammesse le repliche, dopo la discussione che termina l'udienza preliminare?",
+    "opzioni": [
+      "Due volte.",
+      "Una volta.",
+      "Quattro volte.",
+      "Tre volte."
+    ],
+    "corretta": 1,
+    "risposta": "Una volta.",
+    "id": 148
+  },
+  {
+    "lezione": "061",
+    "domanda": "Se manca una condizione di procedibilità, il giudice deve pronunciare…",
+    "opzioni": [
+      "… sentenza di condanna.",
+      "… sentenza di proscioglimento.",
+      "… sentenza di assoluzione.",
+      "… sentenza di non luogo a procedere."
+    ],
+    "corretta": 3,
+    "risposta": "… sentenza di non luogo a procedere.",
+    "id": 149
+  },
+  {
+    "lezione": "061",
+    "domanda": "Il decreto che dispone il giudizio svolge anche la funzione di…",
+    "opzioni": [
+      "… vocatio in iudicium.",
+      "Allo stato degli atti, posso trasmettere le carte al pu… sollecitare il procuratore generale all'avocazione del procedimento.bblico ministero?",
+      "… ristorare dei danni patiti la parte civile.",
+      "… sospendere il procedimento."
+    ],
+    "corretta": 0,
+    "risposta": "… vocatio in iudicium.",
+    "id": 150
+  },
+  {
+    "lezione": "061",
+    "domanda": "Quali decisioni può emanare il g.u.p. all'esito dell'udienza preliminare?",
+    "opzioni": [
+      "Ordinanza di sospensione o sentenza di assoluzione.",
+      "Decreto di archiviazione o sentenza di condanna.",
+      "Decreto che dispone il giudizio o sentenza di non luogo a procedere.",
+      "Sentenza di condanna o sentenza di assoluzione."
+    ],
+    "corretta": 2,
+    "risposta": "Decreto che dispone il giudizio o sentenza di non luogo a procedere.",
+    "id": 151
+  },
+  {
+    "lezione": "061",
+    "domanda": "In quale ipotesi, pur sussistendo i presupposti per pronunciare il non luogo a procedere, il giudice deve comunque disporre il rinvio a giudizio?",
+    "opzioni": [
+      "Laddove ritenga che all'imputato debba essere applicata una misura di sicurezza diversa dalla confisca.",
+      "Quando la persona offesa gli richiede di farlo.",
+      "Quando il pubblico ministero gli richiede di farlo.",
+      "Laddove ritenga che all'imputato debba applicarsi una pena sostitutiva diversa dai lavori di pubblica utilità."
+    ],
+    "corretta": 0,
+    "risposta": "Laddove ritenga che all'imputato debba essere applicata una misura di sicurezza diversa dalla confisca.",
+    "id": 152
+  },
+  {
+    "lezione": "061",
+    "domanda": "Quando il p.m. può chiedere la revoca della sentenza di non luogo a procedere?",
+    "opzioni": [
+      "Quando glielo impone il procuratore generale, anche in assenza di novità probatorie.",
+      "Quando la persona offesa rimette la querela presentata.",
+      "Quando prospetta al giudice una nuova ricostruzione accusatoria, sulla base delle prove già acquisite.",
+      "In presenza di nuove fonti di prova che, da sole o unitamente a quelle già acquisite, possano determinare il rinvio a giudizio."
+    ],
+    "corretta": 3,
+    "risposta": "In presenza di nuove fonti di prova che, da sole o unitamente a quelle già acquisite, possano determinare il rinvio a giudizio.",
+    "id": 153
+  },
+  {
+    "lezione": "062",
+    "domanda": "A quale domanda il giudice deve rispondere positivamente per ritenere superata la soglia della ragionevole previsione di condanna?",
+    "opzioni": [
+      "Allo stato degli atti, posso trasmettere le carte al pubblico ministero?",
+      "Allo stato degli atti, posso sospendere il procedimento?",
+      "Allo stato degli atti, condannerei?",
+      "Allo stato degli atti, posso applicare una misura cautelare?"
+    ],
+    "corretta": 2,
+    "risposta": "Allo stato degli atti, condannerei?",
+    "id": 154
+  },
+  {
+    "lezione": "063",
+    "domanda": "Di quante sottofasi si compone la fase del giudizio o dibattimento?",
+    "opzioni": [
+      "Tre.",
+      "Due.",
+      "Cinque.",
+      "Quattro."
+    ],
+    "corretta": 0,
+    "risposta": "Tre.",
+    "id": 155
+  },
+  {
+    "lezione": "063",
+    "domanda": "Su quale principio si regge il giudizio di primo grado?",
+    "opzioni": [
+      "Il contraddittorio nella formazione della prova.",
+      "L'indipendenza del pubblico ministero.",
+      "L'arbitrarietà del giudice.",
+      "L'irretrattabilità dell'azione penale."
+    ],
+    "corretta": 0,
+    "risposta": "Il contraddittorio nella formazione della prova.",
+    "id": 156
+  },
+  {
+    "lezione": "063",
+    "domanda": "Quali principi sono consentanei e funzionali al principio del contraddittorio nella formazione della prova?",
+    "opzioni": [
+      "Immediatezza e scrittura.",
+      "Segretezza e oralità.",
+      "Oralità e immediatezza.",
+      "Segretezza e scrittura."
+    ],
+    "corretta": 2,
+    "risposta": "Oralità e immediatezza.",
+    "id": 157
+  },
+  {
+    "lezione": "064",
+    "domanda": "Durante gli atti preliiminari al dibattimento è possibile assumere prove urgenti?",
+    "opzioni": [
+      "Solo su richiesta del pubblico ministero.",
+      "Solo su richiesta dell'imputato.",
+      "Sì.",
+      "No."
+    ],
+    "corretta": 2,
+    "risposta": "Sì.",
+    "id": 158
+  },
+  {
+    "lezione": "064",
+    "domanda": "Chi, tra questi, non deve essere indicato nelle liste testimoniali?",
+    "opzioni": [
+      "Il testimone.",
+      "Il responsabile civile.",
+      "Il perito.",
+      "Il consulente tecnico di parte."
+    ],
+    "corretta": 1,
+    "risposta": "Il responsabile civile.",
+    "id": 159
+  },
+  {
+    "lezione": "064",
+    "domanda": "Qual è l'atto principale della sottofase degli atti preliminari al dibattimento?",
+    "opzioni": [
+      "La pronuncia della sentenza di condanna.",
+      "La rinnovazione dell'istruttoria dibattimentale.",
+      "La presentazione delle liste testimoniali.",
+      "La sospensione del procedimento."
+    ],
+    "corretta": 2,
+    "risposta": "La presentazione delle liste testimoniali.",
+    "id": 160
+  },
+  {
+    "lezione": "065",
+    "domanda": "La prova viene assunta in contraddittorio in dibattimento, tramite quale istituto/strumento processuale?",
+    "opzioni": [
+      "La tortura.",
+      "L'incidente probatorio.",
+      "L'esame incrociato.",
+      "L'intervista difensiva."
+    ],
+    "corretta": 2,
+    "risposta": "L'esame incrociato.",
+    "id": 161
+  },
+  {
+    "lezione": "065",
+    "domanda": "Quando il giudice può assumere prove ex officio?",
+    "opzioni": [
+      "Se lo ritiene utile, terminata l'acquisizione delle prove.",
+      "Se lo ritiene assolutamente necessario, prima che sia terminata l'acquisizione delle prove.",
+      "Se lo ritiene utile, prima che sia terminata l'acquisizione delle prove.",
+      "Se lo ritiene assolutamente necessario, terminata l'acquisizione delle prove."
+    ],
+    "corretta": 3,
+    "risposta": "Se lo ritiene assolutamente necessario, terminata l'acquisizione delle prove.",
+    "id": 162
+  },
+  {
+    "lezione": "065",
+    "domanda": "Possono essere rivolte domande suggerimento in sede di controesame?",
+    "opzioni": [
+      "Solamente dall'accusa.",
+      "No.",
+      "Solamente dalla difesa.",
+      "Sì."
+    ],
+    "corretta": 3,
+    "risposta": "Sì.",
+    "id": 163
+  },
+  {
+    "lezione": "066",
+    "domanda": "Qual è la formula di assoluzione più ampiamente liberatoria?",
+    "opzioni": [
+      "Il fatto non è previsto dalla legge come reato.",
+      "Il fatto non sussiste.",
+      "Il fatto non costituisce reato.",
+      "L'imputato non lo ha commesso."
+    ],
+    "corretta": 1,
+    "risposta": "Il fatto non sussiste.",
+    "id": 164
+  },
+  {
+    "lezione": "066",
+    "domanda": "Quale giudice concorre alla deliberazione finale in primo grado?",
+    "opzioni": [
+      "Quel giudice dinanzi al quale si è svolto l'incidente probatorio, durante le indagini preliminari.",
+      "Quel giudice dinanzi al quale si è formata la prova, in dibattimento.",
+      "Quel giudice che ha deciso sul rinvio a giudizio dell'accusato.",
+      "Nessuna risposta è corretta."
+    ],
+    "corretta": 1,
+    "risposta": "Quel giudice dinanzi al quale si è formata la prova, in dibattimento.",
+    "id": 165
+  },
+  {
+    "lezione": "066",
+    "domanda": "Quando si pronuncia sentenza di condanna?",
+    "opzioni": [
+      "Se la colpevolezza dell'accusato lascia residuare un dubbio ragionevole, ma solamente uno.",
+      "Se l'innocenza non è provata al di là di ogni ragionevole dubbio.",
+      "Se la colpevolezza è provata con una probabilità maggiore dell'innocenza.",
+      "Se la colpevolezza dell'accusato è provata al di là di ogni ragionevole dubbio."
+    ],
+    "corretta": 3,
+    "risposta": "Se la colpevolezza dell'accusato è provata al di là di ogni ragionevole dubbio.",
+    "id": 166
+  },
+  {
+    "lezione": "067",
+    "domanda": "In che cosa consiste l'obbligo di motivare rafforzatamente la decisione?",
+    "opzioni": [
+      "Affrontare la fattispecie in giudizio ricorrendo a tecniche di analisi logica tali da permettere che il ragionamento argomentativo-giustificativo venga sviluppato dall'intelligenza artificiale: sicché il giudizio, nel suo complesso, ne esca rafforzato.",
+      "Attraversare una serie di step o passaggi logico-argomentativi obbligati, costituiti da opinioni che concernono voci correnti del pubblico sulla fattispecie in giudizio (da adattare contenutisticamente alle specificità del caso concreto), ai fini della sua applicazione.",
+      "Declinare la fattispecie di diritto penale sostanziale secondo categorie proprie del diritto penale processuale, sì da poter parlare di una processualizzazione della norma penale sostanziale (come avviene nel caso del nesso di causalità).",
+      "Percorrere una serie di step o passaggi logico-argomentativi obbligati, costituiti - questi step o passaggi - da argomenti che concernono aspetti salienti della fattispecie in esame (da adattare contenutisticamente alle specificità del caso concreto), ai fini della sua applicazione."
+    ],
+    "corretta": 3,
+    "risposta": "Percorrere una serie di step o passaggi logico-argomentativi obbligati, costituiti - questi step o passaggi - da argomenti che concernono aspetti salienti della fattispecie in esame (da adattare contenutisticamente alle specificità del caso concreto), ai fini della sua applicazione.",
+    "id": 167
+  },
+  {
+    "lezione": "067",
+    "domanda": "Se non si motiva in maniera rafforzata la decisione che dispone la custodia cautelare in carcere, il provvedimento adottato è viziato da?",
+    "opzioni": [
+      "Inutilizzabilità.",
+      "Nullità.",
+      "Decadenza.",
+      "Inammissibilità."
+    ],
+    "corretta": 1,
+    "risposta": "Nullità.",
+    "id": 168
+  },
+  {
+    "lezione": "067",
+    "domanda": "Che cos'è la motivazione rafforzata?",
+    "opzioni": [
+      "Un imbarbarimento dell'onere motivazionale, un suo peggioramento in relazione ad alcune fattispecie.",
+      "Una motivazione alla cui stesura provvede non solo il giudice ma anche il pubblico ministero, come rafforzamento.",
+      "Un raffinamento dell'onere motivazionale, un suo perfezionamento in relazione ad alcune fattispecie.",
+      "Una motivazione che viene rinforzata dall'approvazione anche della parte civile, che contribuisce a redigere quella parte del provvedimento dedicata ai danni civilistici."
+    ],
+    "corretta": 2,
+    "risposta": "Un raffinamento dell'onere motivazionale, un suo perfezionamento in relazione ad alcune fattispecie.",
+    "id": 169
+  },
+  {
+    "lezione": "068",
+    "domanda": "I procedimenti speciali, rispetto al rito ordinario, ne omettono…",
+    "opzioni": [
+      "… una fase: o l'udienza preliminare o il dibattimento.",
+      "… una protagonista: il giudice.",
+      "… un protagonista principale: il pubblico ministero.",
+      "… una fase: le indagini preliminari."
+    ],
+    "corretta": 0,
+    "risposta": "… una fase: o l'udienza preliminare o il dibattimento.",
+    "id": 170
+  },
+  {
+    "lezione": "068",
+    "domanda": "Per quali procedimenti speciali è indispensabile il consenso dell'imputato?",
+    "opzioni": [
+      "Patteggiamento, immediato, abbreviato.",
+      "Immediato, direttissimo, messa alla prova.",
+      "Abbreviato, patteggiamento e messa alla prova.",
+      "Direttissimo, abbreviato e patteggiamento."
+    ],
+    "corretta": 2,
+    "risposta": "Abbreviato, patteggiamento e messa alla prova.",
+    "id": 171
+  },
+  {
+    "lezione": "068",
+    "domanda": "Hanno funzionato/stanno funzionando come ci si aspettava i procedimenti speciali, nel nostro ordinamento?",
+    "opzioni": [
+      "Sì.",
+      "No, quantomeno non abbastanza.",
+      "Solo dal 2005 al 2020.",
+      "Solamente dal 1990 al 2000."
+    ],
+    "corretta": 1,
+    "risposta": "No, quantomeno non abbastanza.",
+    "id": 172
+  },
+  {
+    "lezione": "069",
+    "domanda": "Di quanto viene ridotta la pena del delitto, in caso di condanna, all'esito del giudizio abbreviato?",
+    "opzioni": [
+      "1/2.",
+      "1/3.",
+      "1/4.",
+      "1/5."
+    ],
+    "corretta": 1,
+    "risposta": "1/3.",
+    "id": 173
+  },
+  {
+    "lezione": "069",
+    "domanda": "Esistono due tipologie di giudizio abbreviato - quali?",
+    "opzioni": [
+      "Incondizionato o condizionato.",
+      "Chiesto dall'imputato o chiesto dal difensore.",
+      "Normativo o giurisprudenziale.",
+      "Disposto dal giudice o dal pubblico ministero."
+    ],
+    "corretta": 0,
+    "risposta": "Incondizionato o condizionato.",
+    "id": 174
+  },
+  {
+    "lezione": "069",
+    "domanda": "La riforma Cartabia ha introdotto quale novità?",
+    "opzioni": [
+      "La riduzione di 1/6, in caso di impugnazione della parte civile.",
+      "L'aumento di pena di 1/6, in caso di impugnazione della condanna.",
+      "L'aumento di pena di 1/6, in caso di mancata impugnazione del pubblico ministero.",
+      "La riduzione di pena di 1/6, in caso di mancata impugnazione della condanna."
+    ],
+    "corretta": 3,
+    "risposta": "La riduzione di pena di 1/6, in caso di mancata impugnazione della condanna.",
+    "id": 175
+  },
+  {
+    "lezione": "070",
+    "domanda": "Di quanto viene ridotta la pena del delitto, in caso pena patteggiata?",
+    "opzioni": [
+      "Fino a 1/3.",
+      "Fino a 1/4.",
+      "Fino a 1/2.",
+      "Fino a 1/5."
+    ],
+    "corretta": 0,
+    "risposta": "Fino a 1/3.",
+    "id": 176
+  },
+  {
+    "lezione": "070",
+    "domanda": "In caso di patteggiamento, quale figura processuale viene esclusa dal rito?",
+    "opzioni": [
+      "Il pubblico ministero.",
+      "L'imputato.",
+      "La persona offesa/parte civile.",
+      "Il giudice."
+    ],
+    "corretta": 2,
+    "risposta": "La persona offesa/parte civile.",
+    "id": 177
+  },
+  {
+    "lezione": "070",
+    "domanda": "Esistono due tipologie di patteggiamento - quali?",
+    "opzioni": [
+      "Secco e condizionato.",
+      "Tradizionale e allargato.",
+      "Normativo o giurisprudenziale.",
+      "Stringato e diffuso."
+    ],
+    "corretta": 1,
+    "risposta": "Tradizionale e allargato.",
+    "id": 178
+  },
+  {
+    "lezione": "071",
+    "domanda": "Esistono due tipologie di giudizio immediato, a richiesta del pubblico ministero - quali?",
+    "opzioni": [
+      "Normativo o giurisprudenziale.",
+      "Tradizionale e custodiale.",
+      "Incondizionato o attenuato.",
+      "Breve o evidente."
+    ],
+    "corretta": 1,
+    "risposta": "Tradizionale e custodiale.",
+    "id": 179
+  },
+  {
+    "lezione": "071",
+    "domanda": "Entro quanti giorni all'iscrizione della notizia di reato nell'apposito registro, il p.m. deve chiedere l'immediato nell'ipotesi ex d.l. 92/2008?",
+    "opzioni": [
+      "180 gg.",
+      "90 gg.",
+      "60 gg.",
+      "120 gg."
+    ],
+    "corretta": 0,
+    "risposta": "180 gg.",
+    "id": 180
+  },
+  {
+    "lezione": "071",
+    "domanda": "Di quanto viene ridotta la pena del delitto, in caso di condanna, all'esito del giudizio immediato e in virtù di tale rito?",
+    "opzioni": [
+      "1/4.",
+      "1/2.",
+      "1/3.",
+      "Non viene ridotta in virtù del rito."
+    ],
+    "corretta": 3,
+    "risposta": "Non viene ridotta in virtù del rito.",
+    "id": 181
+  },
+  {
+    "lezione": "072",
+    "domanda": "Nel caso di giudizio direttissimo, si passa direttamente appunto, dalla fase delle indagini a quale fase?",
+    "opzioni": [
+      "Udienza preliminare.",
+      "Cassazione.",
+      "Appello.",
+      "Giudizio/dibattimento."
+    ],
+    "corretta": 3,
+    "risposta": "Giudizio/dibattimento.",
+    "id": 182
+  },
+  {
+    "lezione": "072",
+    "domanda": "Quali sono i presupposti del rito direttissimo?",
+    "opzioni": [
+      "O l'arresto in flagranza oppure la confessione dell'indagato.",
+      "O l'applicazione di una misura cautelare oppure l'assenza dell'imputato.",
+      "O la richiesta della persona offesa oppure la richiesta del giudice.",
+      "O il rinvio a giudizio oppure il fermo dell'accusato."
+    ],
+    "corretta": 0,
+    "risposta": "O l'arresto in flagranza oppure la confessione dell'indagato.",
+    "id": 183
+  },
+  {
+    "lezione": "072",
+    "domanda": "Chi è che forma il fascicolo dibattimentale in caso di giudizio direttissimo?",
+    "opzioni": [
+      "Il giudice dell'udienza preliminare.",
+      "Il cancelliere del giudice dibattimentale.",
+      "Il pubblico ministero.",
+      "La persona offesa."
+    ],
+    "corretta": 2,
+    "risposta": "Il pubblico ministero.",
+    "id": 184
+  },
+  {
+    "lezione": "073",
+    "domanda": "Quale normativa ha introdotto la sospensione del procedimento con messa alla prova nei confronti degli adulti, nel nostro ordinamento?",
+    "opzioni": [
+      "L. n. 67 del 2014.",
+      "L. n. 63 del 2001.",
+      "L. n. 134 del 2021.",
+      "L. n. 103 del 2017."
+    ],
+    "corretta": 0,
+    "risposta": "L. n. 67 del 2014.",
+    "id": 185
+  },
+  {
+    "lezione": "073",
+    "domanda": "Dal punto di vista penale sostanziale, la m.a.p. costituisce…",
+    "opzioni": [
+      "… un elemento soggettivo del fatto-reato.",
+      "… una causa di regressione del processo.",
+      "… un elemento oggettivo del fatto-reato.",
+      "… una causa di estinzione del reato."
+    ],
+    "corretta": 3,
+    "risposta": "… una causa di estinzione del reato.",
+    "id": 186
+  },
+  {
+    "lezione": "073",
+    "domanda": "Il parere delle parti e della persona offesa è vincolante per il giudice che decide ex art. 464-quater, co. 1 c.p.p.?",
+    "opzioni": [
+      "Solamente se è il pubblico ministero a manifestare un'opposizione.",
+      "Sì.",
+      "No.",
+      "Solo se si tratta di reati di violenza sessuale."
+    ],
+    "corretta": 2,
+    "risposta": "No.",
+    "id": 187
+  },
+  {
+    "lezione": "074",
+    "domanda": "Entro quanti giorni prima deve essere notificato il decreto di citazione a giudizio per l'udienza predibattimentale?",
+    "opzioni": [
+      "90 gg.",
+      "10 gg.",
+      "15 gg.",
+      "60 gg."
+    ],
+    "corretta": 3,
+    "risposta": "60 gg.",
+    "id": 188
+  },
+  {
+    "lezione": "074",
+    "domanda": "La riforma Cartabia ha ampliato la lista dei reati indicati nell'art. 550, co. 2 c.p.p. includendovi fattispecie che prevedono una pena detentiva fino a quanti anni?",
+    "opzioni": [
+      "Quattro, nel massimo.",
+      "Sei, nel massimo.",
+      "Tre, nel massimo.",
+      "Otto, nel massimo."
+    ],
+    "corretta": 1,
+    "risposta": "Sei, nel massimo.",
+    "id": 189
+  },
+  {
+    "lezione": "074",
+    "domanda": "Se le parti vi consentono e il giudice non ritiene di procedere diversamente, il verbale d'udienza in sede di giudizio monocratico è redatto in forma?",
+    "opzioni": [
+      "Parziale.",
+      "Pedissequa.",
+      "Integrale.",
+      "Riassuntiva."
+    ],
+    "corretta": 3,
+    "risposta": "Riassuntiva.",
+    "id": 190
+  },
+  {
+    "lezione": "075",
+    "domanda": "Quali, tra queste sanzioni, non è applicabile dal giudice di pace?",
+    "opzioni": [
+      "Obbligo di permanenza domiciliare.",
+      "Reclusione in carcere.",
+      "Ammenda.",
+      "Multa."
+    ],
+    "corretta": 1,
+    "risposta": "Reclusione in carcere.",
+    "id": 191
+  },
+  {
+    "lezione": "075",
+    "domanda": "Aperta l'udienza di comparizione, il giudice deve invitare le parti a esperire un tentativo di …?",
+    "opzioni": [
+      "Conciliazione.",
+      "Istigazione.",
+      "Astensione.",
+      "Normazione."
+    ],
+    "corretta": 0,
+    "risposta": "Conciliazione.",
+    "id": 192
+  },
+  {
+    "lezione": "075",
+    "domanda": "In quale di queste ipotesi la polizia giudiziaria può esercitare direttamente l'azione penale?",
+    "opzioni": [
+      "Quando il reato è commesso tramite strumenti informatici.",
+      "Quando il reato è procedibile a querela.",
+      "Quando si applica la sola pena pecuniaria.",
+      "Quando l'accusato viene arrestato in flagranza."
+    ],
+    "corretta": 2,
+    "risposta": "Quando si applica la sola pena pecuniaria.",
+    "id": 193
+  },
+  {
+    "lezione": "076",
+    "domanda": "Qual è la finalità principale del procedimento penale minorile?",
+    "opzioni": [
+      "Calibrare l'amministrazione della giustizia in relazione alle esigenze delle famiglia del minore, prima ancora che del minore stesso.",
+      "Calibrare l'amministrazione della giustizia in relazione ai particolari bisogni del minore.",
+      "Nessuna risposta è corretta.",
+      "Calibrare l'amministrazione della giustizia in relazione ai particolari bisogni della persona offesa, se anch'essa minorenne."
+    ],
+    "corretta": 1,
+    "risposta": "Calibrare l'amministrazione della giustizia in relazione ai particolari bisogni del minore.",
+    "id": 194
+  },
+  {
+    "lezione": "076",
+    "domanda": "Il difensore che opera in seno al processo penale minorile…",
+    "opzioni": [
+      "… deve essere iscritto in appositi elenchi.",
+      "… deve essere genitore.",
+      "… deve essere iscritto ad associazioni in difesa dei minori.",
+      "… deve essere di un distretto di corte di appello diverso da quello dove si è verificato il reato."
+    ],
+    "corretta": 0,
+    "risposta": "… deve essere iscritto in appositi elenchi.",
+    "id": 195
+  },
+  {
+    "lezione": "076",
+    "domanda": "Quale denominazione, dal 18.10.2024, assumono i giudici onorari o membri laici del Collegio giudicante i minori?",
+    "opzioni": [
+      "Specialisti.",
+      "Esperti.",
+      "Consulenti.",
+      "Periti."
+    ],
+    "corretta": 1,
+    "risposta": "Esperti.",
+    "id": 196
+  },
+  {
+    "lezione": "077",
+    "domanda": "Il giudice dell'udienza preliminare, nel processo minorile, è organo monocratico o collegiale?",
+    "opzioni": [
+      "Monocratico, eccezion fatta per reati di matrice sessuale.",
+      "Monocratico.",
+      "Monocratico, a meno che non si tratti di reati gravi.",
+      "Collegiale."
+    ],
+    "corretta": 3,
+    "risposta": "Collegiale.",
+    "id": 197
+  },
+  {
+    "lezione": "077",
+    "domanda": "Il minore non è imputabile quando ha meno di quanti anni?",
+    "opzioni": [
+      "Quindici.",
+      "Diciassette.",
+      "Sedici.",
+      "Quattordici."
+    ],
+    "corretta": 3,
+    "risposta": "Quattordici.",
+    "id": 198
+  },
+  {
+    "lezione": "077",
+    "domanda": "Che cosa prevede il programma di recupero?",
+    "opzioni": [
+      "La permanenza temporanea in una struttura detentiva.",
+      "Il riformatorio.",
+      "Lo svolgimento di lavori di attività socialmente utili, a titolo gratuito.",
+      "L'incontro del minore con la persona offesa dal fatto-reato."
+    ],
+    "corretta": 2,
+    "risposta": "Lo svolgimento di lavori di attività socialmente utili, a titolo gratuito.",
+    "id": 199
+  },
+  {
+    "lezione": "078",
+    "domanda": "Chi, tra questi soggetti, non è destinatario delle norme concernenti la responsabilità amministrativa degli enti ex d.lgs. 231/2001?",
+    "opzioni": [
+      "Le società.",
+      "Gli enti pubblici territoriali.",
+      "Le associazioni.",
+      "Gli enti forniti di personalità giuridica."
+    ],
+    "corretta": 1,
+    "risposta": "Gli enti pubblici territoriali.",
+    "id": 200
+  },
+  {
+    "lezione": "078",
+    "domanda": "La responsabilità dell'ente (persona giuridica) per l'illecito è autonoma rispetto a quella della persona fisica che ha commesso il reato-presupposto?",
+    "opzioni": [
+      "Sì.",
+      "No.",
+      "Solamente se l'autore del reato-presupposto è un soggetto in posizione apicale, in seno all'ente.",
+      "Solamente se l'autore del reato-presupposto non è un soggetto in posizione apicale, in seno all'ente."
+    ],
+    "corretta": 0,
+    "risposta": "Sì.",
+    "id": 201
+  },
+  {
+    "lezione": "078",
+    "domanda": "Qual è la sanzione principale che si applica all'ente?",
+    "opzioni": [
+      "La sanzione pecuniaria.",
+      "La sanzione detentiva.",
+      "La dismissione societaria.",
+      "Il commissariamento giudiziale."
+    ],
+    "corretta": 0,
+    "risposta": "La sanzione pecuniaria.",
+    "id": 202
+  },
+  {
+    "lezione": "079",
+    "domanda": "Quale, tra le seguenti, è un'impugnazione straordinaria?",
+    "opzioni": [
+      "Cassazione.",
+      "Revisione.",
+      "Appello.",
+      "Riesame."
+    ],
+    "corretta": 1,
+    "risposta": "Revisione.",
+    "id": 203
+  },
+  {
+    "lezione": "079",
+    "domanda": "Qual è il termine per impugnare una sentenza la cui motivazione è redatta contestualmente al dispositivo letto in udienza?",
+    "opzioni": [
+      "15 gg.",
+      "30 gg.",
+      "20 gg.",
+      "45 gg."
+    ],
+    "corretta": 0,
+    "risposta": "15 gg.",
+    "id": 204
+  },
+  {
+    "lezione": "079",
+    "domanda": "Nel nostro ordinamento, qual è la natura prevalente del giudizio di impugnazione?",
+    "opzioni": [
+      "È un giudizio rescindente.",
+      "È un novum iudicium.",
+      "È una revisio prioris istantiae.",
+      "È un giudizio rescissorio."
+    ],
+    "corretta": 2,
+    "risposta": "È una revisio prioris istantiae.",
+    "id": 205
+  },
+  {
+    "lezione": "079",
+    "domanda": "Le impugnazioni ordinarie hanno ad oggetto quale tipo di provvedimenti?",
+    "opzioni": [
+      "Solo i provvedimenti interdittivi.",
+      "Quelli già passati in giudicato.",
+      "Solamente i provvedimenti cautelari.",
+      "Quelli non ancora passati in giudicato."
+    ],
+    "corretta": 3,
+    "risposta": "Quelli non ancora passati in giudicato.",
+    "id": 206
+  },
+  {
+    "lezione": "080",
+    "domanda": "A seguito delle riforme Orlando e Cartabia, è legislativamente imposto che i motivi di impugnazione siano come?",
+    "opzioni": [
+      "Plurimi.",
+      "Eccezionali.",
+      "Cadenzati.",
+      "Specifici."
+    ],
+    "corretta": 3,
+    "risposta": "Specifici.",
+    "id": 207
+  },
+  {
+    "lezione": "080",
+    "domanda": "Può l'atto di appello essere dichiarato inammissibile per manifesta infondatezza dei motivi?",
+    "opzioni": [
+      "No.",
+      "Non sempre, ma solo in certi casi.",
+      "Sì.",
+      "Sì, eccezion fatta per alcune ipotesi particolari."
+    ],
+    "corretta": 0,
+    "risposta": "No.",
+    "id": 208
+  },
+  {
+    "lezione": "081",
+    "domanda": "Quali, tra le seguenti pronunce, non è appellabile post riforma Cartabia?",
+    "opzioni": [
+      "Sentenza di assoluzione che ha applicato pena detentiva inferiore agli anni 5.",
+      "Sentenza di condanna che ha applicato la pena sostitutiva dei lavori di pubblica utilità.",
+      "Sentenza di proscioglimento relativa a reati puniti con pena detentiva.",
+      "Nessuna risposta è corretta."
+    ],
+    "corretta": 1,
+    "risposta": "Sentenza di condanna che ha applicato la pena sostitutiva dei lavori di pubblica utilità.",
+    "id": 209
+  },
+  {
+    "lezione": "081",
+    "domanda": "Chi è che propone appello incidentale?",
+    "opzioni": [
+      "La parte legittimata a presentare appello principale che non lo ha fatto.",
+      "Il difensore del civilmente obbligato se a ciò viene costretto dall'imputato.",
+      "Il giudice dell'udienza preliminare, laddove abbia disposto incidente probatorio.",
+      "Il procuratore generale presso la Corte di cassazione se la persona offesa glielo sollecita."
+    ],
+    "corretta": 0,
+    "risposta": "La parte legittimata a presentare appello principale che non lo ha fatto.",
+    "id": 210
+  },
+  {
+    "lezione": "081",
+    "domanda": "La rinnovazione dell'istruttoria in appello è un istituto di carattere?",
+    "opzioni": [
+      "Eccezionale.",
+      "Primario e sempre indispensabile.",
+      "Disposto solo se richiesto dal pubblico ministero.",
+      "Ordinario."
+    ],
+    "corretta": 0,
+    "risposta": "Eccezionale.",
+    "id": 211
+  },
+  {
+    "lezione": "082",
+    "domanda": "In quante modalità può svolgersi il giudizio di appello?",
+    "opzioni": [
+      "Due.",
+      "Tre.",
+      "Quattro.",
+      "Una."
+    ],
+    "corretta": 0,
+    "risposta": "Due.",
+    "id": 212
+  },
+  {
+    "lezione": "082",
+    "domanda": "Il termine per comparire a giudizio, a fronte della citazione, non può essere inferiore a quanti giorni?",
+    "opzioni": [
+      "10 gg.",
+      "20 gg.",
+      "30 gg.",
+      "40 gg."
+    ],
+    "corretta": 1,
+    "risposta": "20 gg.",
+    "id": 213
+  },
+  {
+    "lezione": "082",
+    "domanda": "Ai sensi di quale disposizione codicistica si dispone la rinnovazione dell'istruzione dibattimentale in appello?",
+    "opzioni": [
+      "Art. 602 c.p.p.",
+      "Art. 604 c.p.p.",
+      "Art. 603 c.p.p.",
+      "Art. 601 c.p.p."
+    ],
+    "corretta": 2,
+    "risposta": "Art. 603 c.p.p.",
+    "id": 214
+  },
+  {
+    "lezione": "082",
+    "domanda": "Se l'impugnazione viene accolta, la sentenza di appello \tla pronuncia impugnata.",
+    "opzioni": [
+      "sostituisce",
+      "addiziona",
+      "integra",
+      "corrobora"
+    ],
+    "corretta": 0,
+    "risposta": "sostituisce",
+    "id": 215
+  },
+  {
+    "lezione": "083",
+    "domanda": "Quale disposizione codicistica indica i motivi per i quali è possibile proporre ricorso per cassazione?",
+    "opzioni": [
+      "Art. 608 c.p.p.",
+      "Art. 606 c.p.p.",
+      "Art. 607 c.p.p.",
+      "Art. 609 c.p.p."
+    ],
+    "corretta": 1,
+    "risposta": "Art. 606 c.p.p.",
+    "id": 216
+  },
+  {
+    "lezione": "083",
+    "domanda": "Come si chiama la funzione (svolta dalla Cassazione) di assicurare l'uniforme interpretazione applicativa della legge?",
+    "opzioni": [
+      "Funzione ricognitiva.",
+      "Funzione nomofilattica.",
+      "Funzione panottica.",
+      "Funzione inventiva."
+    ],
+    "corretta": 1,
+    "risposta": "Funzione nomofilattica.",
+    "id": 217
+  },
+  {
+    "lezione": "083",
+    "domanda": "Per le impugnazioni proposte dal 1° gennaio 2025, entro quale lasso temporale deve celebrarsi il giudizio di cassazione affinché non operi l'improcedibilità ex art. 344 bis c.pp.?",
+    "opzioni": [
+      "4 anni.",
+      "1 anno.",
+      "2 anni.",
+      "3 anni."
+    ],
+    "corretta": 1,
+    "risposta": "1 anno.",
+    "id": 218
+  },
+  {
+    "lezione": "084",
+    "domanda": "Quale sezione della Cassazione è deputata al vaglio di (in)ammissibilità del ricorso presentato?",
+    "opzioni": [
+      "La terza.",
+      "La prima.",
+      "La quinta.",
+      "La settima."
+    ],
+    "corretta": 3,
+    "risposta": "La settima.",
+    "id": 219
+  },
+  {
+    "lezione": "084",
+    "domanda": "L'annullamento disposto dalla Cassazione può essere di due tipi - quali?",
+    "opzioni": [
+      "Ad nutum o normativo.",
+      "Con rinvio o senza rinvio.",
+      "Ad libitum o giurisprudenziale.",
+      "Obbligatorio o facoltativo."
+    ],
+    "corretta": 1,
+    "risposta": "Con rinvio o senza rinvio.",
+    "id": 220
+  },
+  {
+    "lezione": "084",
+    "domanda": "Quale decisione, tra le seguenti, non può prendere la Cassazione?",
+    "opzioni": [
+      "Annullare il provvedimento impugnato.",
+      "Dichiarare inammissibile l'atto.",
+      "Rigettare il ricorso.",
+      "Riassumere le prove."
+    ],
+    "corretta": 3,
+    "risposta": "Riassumere le prove.",
+    "id": 221
+  },
+  {
+    "lezione": "085",
+    "domanda": "Quante sono le impugnazioni straordinarie previste nel nostro ordinamento?",
+    "opzioni": [
+      "Quattro.",
+      "Tre.",
+      "Sei.",
+      "Sette."
+    ],
+    "corretta": 1,
+    "risposta": "Tre.",
+    "id": 222
+  },
+  {
+    "lezione": "085",
+    "domanda": "Nella revisione, il solo errore che può essere corretto investe…",
+    "opzioni": [
+      "… il diritto.",
+      "… il fatto.",
+      "… le questioni sollevate dalla parte civile.",
+      "… la quaestio iuris."
+    ],
+    "corretta": 1,
+    "risposta": "… il fatto.",
+    "id": 223
+  },
+  {
+    "lezione": "085",
+    "domanda": "Entro quanti giorni deve essere presentata l'istanza volta ad attuare il rimedio tendente a eseguire le decisioni della Corte EDU?",
+    "opzioni": [
+      "30 gg, dalla data in cui è divenuta definitiva la decisione della Corte EDU.",
+      "90 gg, dalla data in cui è divenuta definitiva la decisione della Corte EDU.",
+      "60 gg, dalla data in cui è divenuta definitiva la decisione della Corte EDU.",
+      "45 gg, dalla data in cui è divenuta definitiva la decisione della Corte EDU."
+    ],
+    "corretta": 1,
+    "risposta": "90 gg, dalla data in cui è divenuta definitiva la decisione della Corte EDU.",
+    "id": 224
+  },
+  {
+    "lezione": "086",
+    "domanda": "Qual è il termine per proporre domanda scritta di riparazione ex art. 645 c.p.p.?",
+    "opzioni": [
+      "Due anni, dal passaggioin giudicato della sentenza di revisione.",
+      "Tre anni, dal passaggioin giudicato della sentenza di revisione.",
+      "Quattro anni, dal passaggioin giudicato della sentenza di revisione.",
+      "Un anno, dal passaggioin giudicato della sentenza di revisione."
+    ],
+    "corretta": 0,
+    "risposta": "Due anni, dal passaggioin giudicato della sentenza di revisione.",
+    "id": 225
+  },
+  {
+    "lezione": "086",
+    "domanda": "L'azione promossa per la riparazioe dell'errore giudiziario si propone dinanzi a quale giudice?",
+    "opzioni": [
+      "Il giudice di rinvio.",
+      "La Corte di appello che ha deciso sulla revisione.",
+      "Il giudice dell'udienza preliminare.",
+      "La Corte di cassazione."
+    ],
+    "corretta": 1,
+    "risposta": "La Corte di appello che ha deciso sulla revisione.",
+    "id": 226
+  },
+  {
+    "lezione": "086",
+    "domanda": "Da quale (altra) disposizione del codice di procedura penale sono definiti gli errori materiali correggibili ex art. 625-bis c.p.p.?",
+    "opzioni": [
+      "Art. 130 c.p.p.",
+      "Art. 140 c.p.p.",
+      "Art. 150 c.p.p.",
+      "Art. 160 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "Art. 130 c.p.p.",
+    "id": 227
+  },
+  {
+    "lezione": "087",
+    "domanda": "Quale disposizione attribuisce carattere di irrevocabilità alla sentenza?",
+    "opzioni": [
+      "Art. 648 c.p.p.",
+      "Art. 650 c.p.p.",
+      "Art. 646 c.p.p.",
+      "Art. 644 c.p.p."
+    ],
+    "corretta": 0,
+    "risposta": "Art. 648 c.p.p.",
+    "id": 228
+  },
+  {
+    "lezione": "087",
+    "domanda": "Quale caratterista, tra le seguenti, vanta il provvedimento irrevocabile?",
+    "opzioni": [
+      "Sospensività.",
+      "Perennità.",
+      "Esecutività.",
+      "Normatività."
+    ],
+    "corretta": 2,
+    "risposta": "Esecutività.",
+    "id": 229
+  },
+  {
+    "lezione": "087",
+    "domanda": "Quando un provvedimento passa in giudicato?",
+    "opzioni": [
+      "Quando non sono più esperibili rimedi impugnatori ordinari.",
+      "Quando lo decide il pubblico ministero.",
+      "Quando lo consente l'imputato.",
+      "Quando sono trascorsi dieci anni dal reato commesso."
+    ],
+    "corretta": 0,
+    "risposta": "Quando non sono più esperibili rimedi impugnatori ordinari.",
+    "id": 230
+  },
+  {
+    "lezione": "088",
+    "domanda": "Che effetto vincolante ha il provvedimento irrevocabile emanato nel procedimento penale A nei confronti di X allorché venga impiegato nel procedimento penale B nei confronti di Y?",
+    "opzioni": [
+      "A discrezione del pubblico ministero.",
+      "Parziale.",
+      "Nessuno.",
+      "Assoluto."
+    ],
+    "corretta": 2,
+    "risposta": "Nessuno.",
+    "id": 231
+  },
+  {
+    "lezione": "088",
+    "domanda": "Qual è la disposizione di riferimento circa l'efficacia della sentenza penale di assoluzione nel giudizio civile o amministrativo di danno?",
+    "opzioni": [
+      "Art. 654 c.p.p.",
+      "Art. 651 c.p.p.",
+      "Art. 652 c.p.p.",
+      "Art. 656 c.p.p."
+    ],
+    "corretta": 2,
+    "risposta": "Art. 652 c.p.p.",
+    "id": 232
+  },
+  {
+    "lezione": "088",
+    "domanda": "Il giudicato ha due effetti principali: quali?",
+    "opzioni": [
+      "Effetto preclusivo ed effetto normativo.",
+      "Effetto esecutivo ed effetto vincolante.",
+      "Effetto normativo ed effetto sospensivo.",
+      "Effetto preclusivo ed effetto vincolante."
+    ],
+    "corretta": 1,
+    "risposta": "Effetto esecutivo ed effetto vincolante.",
+    "id": 233
+  },
+  {
+    "lezione": "089",
+    "domanda": "Chi è il dominus/il protagonista principale della fase esecutiva?",
+    "opzioni": [
+      "Il condannato.",
+      "Il difensore.",
+      "Il civilmente obbligato per la pena pecuniaria.",
+      "La persona offesa."
+    ],
+    "corretta": 0,
+    "risposta": "Il condannato.",
+    "id": 234
+  },
+  {
+    "lezione": "089",
+    "domanda": "Quale libro del codice di procedura penale regola la fase escutiva?",
+    "opzioni": [
+      "Il decimo.",
+      "Il quarto.",
+      "Il nono.",
+      "Il quinto."
+    ],
+    "corretta": 0,
+    "risposta": "Il decimo.",
+    "id": 235
+  },
+  {
+    "lezione": "089",
+    "domanda": "Chi dà avvio alla fase esecutiva del provvedimento giudiziale?",
+    "opzioni": [
+      "Il difensore.",
+      "Il pubblico ministero.",
+      "Il condannato.",
+      "La persona offesa."
+    ],
+    "corretta": 1,
+    "risposta": "Il pubblico ministero.",
+    "id": 236
+  },
+  {
+    "lezione": "090",
+    "domanda": "Durante la fase esecutiva si possono distinguere due momenti: quali?",
+    "opzioni": [
+      "Momento inventivo e momento obbligatorio.",
+      "Momento normativo e momento esecutivo.",
+      "Momento facoltativo e momento di controllo.",
+      "Momento attuativo/esecutivo e momento di controllo."
+    ],
+    "corretta": 3,
+    "risposta": "Momento attuativo/esecutivo e momento di controllo.",
+    "id": 237
+  },
+  {
+    "lezione": "090",
+    "domanda": "Occorre porsi in linea coi principi del giusto processo anche in fase esecutiva?",
+    "opzioni": [
+      "Soltanto nel caso di reati di assoluta gravità.",
+      "Solamente se il reato per cui si è stati condannati è bagatellare.",
+      "No.",
+      "Sì."
+    ],
+    "corretta": 3,
+    "risposta": "Sì.",
+    "id": 238
+  },
+  {
+    "lezione": "090",
+    "domanda": "Che cos'è una pena detentiva breve?",
+    "opzioni": [
+      "Una pena detentiva non superiore a sei anni.",
+      "Una pena detentiva non superiore a quattro anni.",
+      "Una pena detentiva non superiore a sette anni.",
+      "Una pena detentiva non superiore a cinque anni."
+    ],
+    "corretta": 1,
+    "risposta": "Una pena detentiva non superiore a quattro anni.",
+    "id": 239
+  },
+  {
+    "lezione": "091",
+    "domanda": "Quale testo normativo regolamenta il casellario giudiziale?",
+    "opzioni": [
+      "l. cost. n. 2/1999.",
+      "l. n. 67/2014.",
+      "d.P.R. n. 313/2002.",
+      "d.lgs. n. 150/2022."
+    ],
+    "corretta": 2,
+    "risposta": "d.P.R. n. 313/2002.",
+    "id": 240
+  },
+  {
+    "lezione": "091",
+    "domanda": "Il provvedimento iscritto al casellario viene eliminato…",
+    "opzioni": [
+      "… al trentatreesimo compleanno.",
+      "… al momento in cui si viene licenziati e poi riassunti.",
+      "… all'acquisizione dell'età pensionabile.",
+      "… al compimento del centesimo anno di età."
+    ],
+    "corretta": 3,
+    "risposta": "… al compimento del centesimo anno di età.",
+    "id": 241
+  },
+  {
+    "lezione": "091",
+    "domanda": "Che cos'è il casellario giudiziale?",
+    "opzioni": [
+      "Il curriculum vitae di una persona.",
+      "Nessuna risposta è corretta.",
+      "Il curriculum giuridico di una persona.",
+      "Il curriculum scholarum di una persona."
+    ],
+    "corretta": 2,
+    "risposta": "Il curriculum giuridico di una persona.",
+    "id": 242
+  },
+  {
+    "lezione": "092",
+    "domanda": "Quale libro del codice di procedura penale regola i rapporti giurisdizionali con le autorità straniere?",
+    "opzioni": [
+      "L'undicesimo.",
+      "Il decimo.",
+      "Il sesto.",
+      "L'ottavo."
+    ],
+    "corretta": 0,
+    "risposta": "L'undicesimo.",
+    "id": 243
+  },
+  {
+    "lezione": "092",
+    "domanda": "Ai sensi dell'art. 696 c.p.p., secondo quale ordine gerarchico sono disposte le seguenti fonti, in materia di rapporti giurisdizionali con autorità straniere?",
+    "opzioni": [
+      "In ordine gerarchico decrescente: normativa europea; diritto internazionale pattizio e generale; disposizioni del codice di procedura penale.",
+      "In ordine gerarchico crescente: disposizioni del codice di procedura penale; normativa europea; diritto internazionale pattizio e generale.",
+      "In ordine gerarchico crescente: normativa europea; diritto internazionale pattizio e generale; disposizioni del codice di procedura penale.",
+      "In ordine gerarchico decrescente: disposizioni del codice di procedura penale; diritto internazionale pattizio e generale; normativa europea."
+    ],
+    "corretta": 0,
+    "risposta": "In ordine gerarchico decrescente: normativa europea; diritto internazionale pattizio e generale; disposizioni del codice di procedura penale.",
+    "id": 244
+  },
+  {
+    "lezione": "092",
+    "domanda": "Che cosa comporta l'estradizione attiva?",
+    "opzioni": [
+      "Che il Paese straniero attivi il proprio controllo giurisdizionale sul territorio italiano.",
+      "Che l'Italia venga richiesta di estradare un soggetto verso un altro Paese.",
+      "Che l'Italia attivi il proprio controllo giurisdizionale sul territorio straniero.",
+      "Che l'Italia presenti domanda di estradizione per una persona che si trova in un altro Paese."
+    ],
+    "corretta": 3,
+    "risposta": "Che l'Italia presenti domanda di estradizione per una persona che si trova in un altro Paese.",
+    "id": 245
+  },
+  {
+    "lezione": "093",
+    "domanda": "Qual è la più antica organizzazione intergovernativa europea?",
+    "opzioni": [
+      "La Commissione europea.",
+      "Il Consiglio d'Europa.",
+      "L'Alto rappresentante UE.",
+      "Il Parlamento europeo."
+    ],
+    "corretta": 1,
+    "risposta": "Il Consiglio d'Europa.",
+    "id": 246
+  },
+  {
+    "lezione": "093",
+    "domanda": "Quale, tra i seguenti istituti, non rappresenta uno strumento di cooperazione europeo?",
+    "opzioni": [
+      "OOE (ordine di ostaggio europeo)",
+      "OPE (ordine di protezione europeo).",
+      "MAE (mandato di arresto europeo).",
+      "OEI (ordine europeo di indagine)."
+    ],
+    "corretta": 0,
+    "risposta": "OOE (ordine di ostaggio europeo)",
+    "id": 247
+  },
+  {
+    "lezione": "093",
+    "domanda": "Che cos'è lo \"spazio Schengen\"?",
+    "opzioni": [
+      "Un territorio senza frontiere, dov'è garantita la libera circolazione delle persone.",
+      "Un territorio con molte frontiere, dov'è garantita la libera circolazione delle persone solo se lavoratori che si spostano da un Paese all'altro.",
+      "Un territorio con poche frontiere, dov'è garantita la libera circolazione delle persone soltanto ai cittadini dell'Unione europea.",
+      "Un territorio con frontiere, dov'è vietata la libera circolazione delle persone."
+    ],
+    "corretta": 0,
+    "risposta": "Un territorio senza frontiere, dov'è garantita la libera circolazione delle persone.",
+    "id": 248
+  },
+  {
+    "lezione": "094",
+    "domanda": "Che finalità ha l'OPE?",
+    "opzioni": [
+      "Quella di sospendere l'esecuzione della misura di protezione disposta nei confronti della vittima di un fatto-reato.",
+      "Quella di estendere a un altro Paese UE gli effetti di una misura di protezione della vittima di un fatto-reato.",
+      "Quella di restringere rispetto a un altro Paese UE gli effetti di una misura di protezione della vittima di un fatto-reato.",
+      "Nessuna risposta è corretta."
+    ],
+    "corretta": 1,
+    "risposta": "Quella di estendere a un altro Paese UE gli effetti di una misura di protezione della vittima di un fatto-reato.",
+    "id": 249
+  },
+  {
+    "lezione": "094",
+    "domanda": "Su quale principio si regge l'OEI?",
+    "opzioni": [
+      "Principio di non collaborazione.",
+      "Principio di cooperazione alternativa.",
+      "Principio del mutuo riconoscimento.",
+      "Principio di libera interpretazione."
+    ],
+    "corretta": 2,
+    "risposta": "Principio del mutuo riconoscimento.",
+    "id": 250
+  },
+  {
+    "lezione": "094",
+    "domanda": "Per un gruppo di quanti reati non è richiesto il requisito della doppia incriminazione ai fini dell'attuazione del MAE?",
+    "opzioni": [
+      "26",
+      "64",
+      "32",
+      "48"
+    ],
+    "corretta": 2,
+    "risposta": "32",
+    "id": 251
+  },
+  {
+    "lezione": "095",
+    "domanda": "In Italia, qual è la fonte normativa che attualmente concerne Eurojust?",
+    "opzioni": [
+      "l. n. 67/2014.",
+      "d.lgs. n. 150/2022.",
+      "l. n. 103/2017.",
+      "d.lgs. n. 182/2023."
+    ],
+    "corretta": 3,
+    "risposta": "d.lgs. n. 182/2023.",
+    "id": 252
+  },
+  {
+    "lezione": "095",
+    "domanda": "Di quali fattispecie criminose si occupa EPPO?",
+    "opzioni": [
+      "Reati che sono commessi esclusivamente da persone giuridiche.",
+      "Reati che ledono gli interessi finanziari dell'Unione europea.",
+      "Reati che ledono valori europei ma non anche gli interessi finanziari dell'Unione europea.",
+      "Reati che sono commessi esclusivamente da pubblici funzionari."
+    ],
+    "corretta": 1,
+    "risposta": "Reati che ledono gli interessi finanziari dell'Unione europea.",
+    "id": 253
+  },
+  {
+    "lezione": "095",
+    "domanda": "Quanti procuratori europei (PE) vengono nominati per Stato membro?",
+    "opzioni": [
+      "Uno.",
+      "Due.",
+      "Tre.",
+      "Quattro."
+    ],
+    "corretta": 0,
+    "risposta": "Uno.",
+    "id": 254
+  },
+  {
+    "lezione": "096",
+    "domanda": "Quale elemento è imprescindibile nel percorso riparatorio?",
+    "opzioni": [
+      "L'assenza del mediatore.",
+      "La disponibilità economica di chi vi partecipa.",
+      "Il consenso di chi vi partecipa.",
+      "La minaccia della sanzione penale."
+    ],
+    "corretta": 2,
+    "risposta": "Il consenso di chi vi partecipa.",
+    "id": 255
+  },
+  {
+    "lezione": "096",
+    "domanda": "A che cosa mira la restorative justice?",
+    "opzioni": [
+      "A risolvere le questioni derivanti dal reato in via extra-processuale.",
+      "A disincentivare la persona offesa dal chiedere il risarcimento dei danni.",
+      "A ottenere benefici sanzionatori in seno al processo penale.",
+      "A far conoscere i difensori della persona offesa e dell'accusato, in modo da poter stipulare un accordo transattivo."
+    ],
+    "corretta": 0,
+    "risposta": "A risolvere le questioni derivanti dal reato in via extra-processuale.",
+    "id": 256
+  },
+  {
+    "lezione": "096",
+    "domanda": "Qual è la fonte normativa della giustizia riparativa nell'ordinamento italiano?",
+    "opzioni": [
+      "d.lgs. n. 150/2022.",
+      "l. n. 67/2014.",
+      "d.lgs. n. 11/2018.",
+      "L. n. 63 del 2001."
+    ],
+    "corretta": 0,
+    "risposta": "d.lgs. n. 150/2022.",
+    "id": 257
+  }
+];
+
+const LS_DONE='dpp_done_v3';
+const LS_WRONG_IDS='dpp_wrong_ids_v3';
+const LS_CORRECTIONS='dpp_manual_corrections_v3';
+const LS_HISTORY='dpp_history_v3';
+
+let session=[];
+let pos=0;
+let answered=false;
+let sessionStats={correct:0, wrong:0, answers:{}, wrongIds:[]};
+let sessionStartTime=null;
+let sessionFinished=false;
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+function getArray(key) {
+  try { return JSON.parse(localStorage.getItem(key)||'[]'); } catch(e) { return []; }
+}
+function getSet(key) { return new Set(getArray(key).map(Number)); }
+function saveSet(key,set) { localStorage.setItem(key, JSON.stringify([...set])); }
+function doneSet() { return getSet(LS_DONE); }
+function wrongIdSet() { return getSet(LS_WRONG_IDS); }
+function saveWrongIdSet(set) { saveSet(LS_WRONG_IDS,set); }
+function correctionMap() {
+  try { return JSON.parse(localStorage.getItem(LS_CORRECTIONS)||'{}'); } catch(e) { return {}; }
+}
+function saveCorrectionMap(map) { localStorage.setItem(LS_CORRECTIONS, JSON.stringify(map)); }
+function getCorrectIndex(q) {
+  const map=correctionMap();
+  return Object.prototype.hasOwnProperty.call(map,q.id) ? Number(map[q.id]) : Number(q.corretta ?? 0);
+}
+function applySavedCorrectionsToQuestions() {
+  const map=correctionMap();
+  QUESTIONS.forEach(q => {
+    if(Object.prototype.hasOwnProperty.call(map,q.id)) {
+      q.corretta=Number(map[q.id]);
+      q.risposta=q.opzioni[q.corretta];
+      q.manualCorrected=true;
+    }
+  });
+}
+function shuffle(arr) {
+  for(let i=arr.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+function populateLessons() {
+  const lessons=[...new Set(QUESTIONS.map(q=>q.lezione).filter(Boolean))].sort();
+  const sel=document.getElementById('lessonSelect');
+  lessons.forEach(l => {
+    const o=document.createElement('option');
+    o.value=l; o.textContent='Lezione '+l;
+    sel.appendChild(o);
+  });
+}
+function updateStats() {
+  document.getElementById('total').textContent=QUESTIONS.length;
+  const d=doneSet().size;
+  const w=wrongIdSet().size;
+  document.getElementById('done').textContent=d;
+  document.getElementById('errcount').textContent=w;
+  const pct=QUESTIONS.length ? Math.round(d/QUESTIONS.length*100) : 0;
+  document.getElementById('pct').textContent=pct+'%';
+  document.getElementById('bar').style.width=pct+'%';
+}
+function buildFilteredList() {
+  const lesson=document.getElementById('lessonSelect').value;
+  const from=parseInt(document.getElementById('rangeFrom').value,10);
+  const to=parseInt(document.getElementById('rangeTo').value,10);
+  const num=parseInt(document.getElementById('numQuestions').value,10);
+  const order=document.getElementById('orderMode').value;
+  let list=QUESTIONS.map((q,i)=>i);
+  if(lesson) list=list.filter(i=>String(QUESTIONS[i].lezione)===String(lesson));
+  if(!Number.isNaN(from)) list=list.filter(i=>QUESTIONS[i].id>=from);
+  if(!Number.isNaN(to)) list=list.filter(i=>QUESTIONS[i].id<=to);
+  if(order==='random') shuffle(list);
+  else list.sort((a,b)=>QUESTIONS[a].id-QUESTIONS[b].id);
+  if(!Number.isNaN(num) && num>0) list=list.slice(0,num);
+  return list;
+}
+function startCustomSession() {
+  session=buildFilteredList();
+  pos=0;
+  answered=false;
+  sessionFinished=false;
+  sessionStartTime=new Date();
+  sessionStats={correct:0, wrong:0, answers:{}, wrongIds:[]};
+  document.getElementById('finalReport').className='card report';
+  if(!session.length) {
+    document.getElementById('question').textContent='Nessuna domanda trovata con questi filtri.';
+    document.getElementById('options').innerHTML='';
+    document.getElementById('qmeta').textContent='';
+    return;
+  }
+  render();
+}
+function startErrors() {
+  const ids=wrongIdSet();
+  session=QUESTIONS.map((q,i)=>ids.has(Number(q.id))?i:-1).filter(i=>i>=0);
+  session.sort((a,b)=>QUESTIONS[a].id-QUESTIONS[b].id);
+  pos=0;
+  answered=false;
+  sessionFinished=false;
+  sessionStartTime=new Date();
+  sessionStats={correct:0, wrong:0, answers:{}, wrongIds:[]};
+  document.getElementById('finalReport').className='card report';
+  if(!session.length) {
+    document.getElementById('question').textContent='Non ci sono errori salvati.';
+    document.getElementById('options').innerHTML='';
+    document.getElementById('qmeta').textContent='';
+    document.getElementById('feedback').className='feedback';
+    return;
+  }
+  render();
+}
+function render() {
+  if(!session.length) return;
+  const q=QUESTIONS[session[pos]];
+  const letters=['A','B','C','D'];
+  answered=false;
+  document.getElementById('qmeta').textContent=`Domanda ${pos+1}/${session.length} · ID ${q.id} · Lezione ${q.lezione || '-'}${q.manualCorrected?' · corretta manualmente':''}`;
+  document.getElementById('question').textContent=q.domanda;
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('feedback').textContent='';
+  document.getElementById('options').innerHTML=q.opzioni.map((op,i)=>`<button class="option" onclick="answer(${i})">${letters[i]}) ${escapeHtml(op)}</button>`).join('');
+  document.getElementById('sessionInfo').textContent=`Sessione attiva: ${session.length} domande`;
+  const nextBtn=document.getElementById('nextBtn');
+  nextBtn.textContent=(pos>=session.length-1?'Termina sessione':'Successiva →');
+  nextBtn.disabled=false;
+  updateStats();
+}
+function answer(choice) {
+  if(answered || sessionFinished || !session.length) return;
+  answered=true;
+  const qi=session[pos];
+  const q=QUESTIONS[qi];
+  const correct=getCorrectIndex(q);
+  const buttons=[...document.querySelectorAll('.option')];
+  buttons.forEach((b,i)=> {
+    b.classList.add('disabled');
+    if(i===correct) b.classList.add('correct');
+    if(i===choice && i!==correct) b.classList.add('wrong');
+  });
+  const d=doneSet(); d.add(q.id); saveSet(LS_DONE,d);
+  const wid=wrongIdSet();
+  const fb=document.getElementById('feedback');
+  if(choice===correct) {
+    // La domanda resta negli errori salvati anche se ora è corretta,
+    // così puoi ripetere sessioni solo con gli errori tutte le volte che vuoi.
+    saveWrongIdSet(wid);
+    fb.className='feedback ok';
+    fb.textContent='Risposta corretta. La domanda resta comunque negli errori salvati finché non azzeri progressi/errori.';
+    if(!sessionStats.answers[qi]) sessionStats.correct++;
+  } else {
+    wid.add(q.id); saveWrongIdSet(wid);
+    fb.className='feedback bad';
+    fb.textContent='Risposta errata. Corretta: '+String.fromCharCode(65+correct)+') '+q.opzioni[correct];
+    if(!sessionStats.answers[qi]) {
+      sessionStats.wrong++;
+      sessionStats.wrongIds.push(qi);
+    }
+  }
+  sessionStats.answers[qi]={choice:choice, correct:correct};
+  updateStats();
+  document.getElementById('nextBtn').textContent=(pos>=session.length-1?'Termina sessione':'Successiva →');
+}
+function nextQuestion() {
+  if(!session.length || sessionFinished) return;
+  if(pos >= session.length-1) {
+    finishSession();
+    return;
+  }
+  pos++;
+  render();
+}
+function prevQuestion() {
+  if(!session.length || sessionFinished) return;
+  pos=Math.max(0,pos-1);
+  render();
+}
+function shuffleCurrent() {
+  if(!session.length || sessionFinished) return;
+  shuffle(session); pos=0; render();
+}
+function resetProgress() {
+  if(!confirm('Vuoi azzerare progressi ed errori? Le correzioni manuali NON saranno cancellate.')) return;
+  localStorage.removeItem(LS_DONE);
+  localStorage.removeItem(LS_WRONG_IDS);
+  updateStats();
+}
+function applySearch() {
+  const term=document.getElementById('search').value.toLowerCase().trim();
+  if(!term) return;
+  session=QUESTIONS.map((q,i)=>i).filter(i => {
+    const q=QUESTIONS[i];
+    return (q.domanda+' '+q.opzioni.join(' ')+' '+q.lezione+' '+q.id).toLowerCase().includes(term);
+  });
+  pos=0;
+  sessionFinished=false;
+  sessionStats={correct:0, wrong:0, answers:{}, wrongIds:[]};
+  document.getElementById('finalReport').className='card report';
+  if(session.length) render();
+  else {
+    document.getElementById('question').textContent='Nessuna domanda trovata.';
+    document.getElementById('options').innerHTML='';
+    document.getElementById('qmeta').textContent='';
+  }
+}
+function formatSeconds(sec) {
+  sec=Math.max(0,Math.round(sec));
+  const m=Math.floor(sec/60);
+  const s=sec%60;
+  return m+':'+String(s).padStart(2,'0');
+}
+function finishSession() {
+  if(sessionFinished) return;
+  sessionFinished=true;
+  const total=session.length;
+  const answeredCount=Object.keys(sessionStats.answers).length;
+  const unanswered=total-answeredCount;
+  sessionStats.wrong += unanswered;
+  for(const qi of session) {
+    if(!sessionStats.answers[qi] && !sessionStats.wrongIds.includes(qi)) sessionStats.wrongIds.push(qi);
+  }
+  const finalWid=wrongIdSet();
+  sessionStats.wrongIds.forEach(qi => { if(QUESTIONS[qi]) finalWid.add(QUESTIONS[qi].id); });
+  saveWrongIdSet(finalWid);
+  const pct=total ? Math.round((sessionStats.correct/total)*100) : 0;
+  const elapsed=sessionStartTime ? (new Date()-sessionStartTime)/1000 : 0;
+  document.getElementById('reportTotal').textContent=total;
+  document.getElementById('reportCorrect').textContent=sessionStats.correct;
+  document.getElementById('reportWrong').textContent=sessionStats.wrong;
+  document.getElementById('reportPct').textContent=pct+'%';
+  document.getElementById('reportTime').textContent=formatSeconds(elapsed);
+  document.getElementById('reportOutcome').textContent=pct>=60?'SUPERATO':'DA RIPASSARE';
+  document.getElementById('finalReport').className='card report show';
+  document.getElementById('question').textContent='Sessione completata. Vedi il report finale sotto.';
+  document.getElementById('options').innerHTML='';
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('qmeta').textContent='';
+  saveHistory({date:new Date().toLocaleString(), total, correct:sessionStats.correct, wrong:sessionStats.wrong, pct, time:formatSeconds(elapsed)});
+  updateStats();
+  document.getElementById('finalReport').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function reviewSessionErrors() {
+  session=[...new Set(sessionStats.wrongIds)].filter(i=>QUESTIONS[i]);
+  pos=0;
+  sessionFinished=false;
+  answered=false;
+  if(!session.length) { alert('Nessun errore da rivedere.'); return; }
+  render();
+}
+function repeatSessionErrors() {
+  session=[...new Set(sessionStats.wrongIds)].filter(i=>QUESTIONS[i]);
+  pos=0;
+  answered=false;
+  sessionFinished=false;
+  sessionStartTime=new Date();
+  sessionStats={correct:0, wrong:0, answers:{}, wrongIds:[]};
+  if(!session.length) { alert('Nessun errore da ripetere.'); return; }
+  document.getElementById('finalReport').className='card report';
+  render();
+}
+function saveHistory(item) {
+  let h=[];
+  try { h=JSON.parse(localStorage.getItem(LS_HISTORY)||'[]'); } catch(e) { h=[]; }
+  h.unshift(item);
+  h=h.slice(0,20);
+  localStorage.setItem(LS_HISTORY, JSON.stringify(h));
+  renderHistory();
+}
+function renderHistory() {
+  let h=[];
+  try { h=JSON.parse(localStorage.getItem(LS_HISTORY)||'[]'); } catch(e) { h=[]; }
+  const box=document.getElementById('historyBox');
+  if(!h.length) { box.innerHTML='Nessuna simulazione salvata.'; return; }
+  box.innerHTML='<table class="history-table"><thead><tr><th>Data</th><th>Domande</th><th>Corrette</th><th>Errate</th><th>%</th><th>Tempo</th></tr></thead><tbody>'+
+    h.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${x.total}</td><td>${x.correct}</td><td>${x.wrong}</td><td>${x.pct}%</td><td>${escapeHtml(x.time)}</td></tr>`).join('')+
+    '</tbody></table>';
+}
+function clearHistory() {
+  if(!confirm('Vuoi cancellare lo storico delle simulazioni?')) return;
+  localStorage.removeItem(LS_HISTORY);
+  renderHistory();
+}
+function findQuestionById(id) { return QUESTIONS.find(q=>Number(q.id)===Number(id)); }
+function showManualQuestion() {
+  const id=parseInt(document.getElementById('manualQuestionId').value,10);
+  const preview=document.getElementById('manualQuestionPreview');
+  const result=document.getElementById('manualResult');
+  result.className='manual-result';
+  result.innerHTML='';
+  if(Number.isNaN(id)) { preview.textContent=''; return; }
+  const q=findQuestionById(id);
+  if(!q) { preview.textContent='Domanda non trovata.'; return; }
+  const letters=['A','B','C','D'];
+  preview.innerHTML=`Domanda ${q.id} · Lezione ${escapeHtml(q.lezione)}${q.manualCorrected?' · corretta manualmente':''}<br>${escapeHtml(q.domanda)}<br><span class="small">${q.opzioni.map((op,i)=>`${letters[i]}) ${escapeHtml(op)}${i===getCorrectIndex(q)?' ✓':''}`).join(' · ')}</span>`;
+}
+function checkManualAnswer() {
+  const id=parseInt(document.getElementById('manualQuestionId').value,10);
+  const chosenRaw=document.getElementById('manualAnswer').value;
+  const result=document.getElementById('manualResult');
+  const q=findQuestionById(id);
+  if(!q || chosenRaw==='') {
+    result.className='manual-result show bad';
+    result.textContent='Inserisci ID domanda e risposta.';
+    return;
+  }
+  const chosen=parseInt(chosenRaw,10);
+  const correct=getCorrectIndex(q);
+  const letters=['A','B','C','D'];
+  result.className='manual-result show '+(chosen===correct?'ok':'bad');
+  result.innerHTML=chosen===correct ? `Corretto: <b>${letters[correct]}) ${escapeHtml(q.opzioni[correct])}</b>` : `Sbagliato. Corretta: <b>${letters[correct]}) ${escapeHtml(q.opzioni[correct])}</b>`;
+}
+function saveManualCorrection() {
+  const id=parseInt(document.getElementById('manualQuestionId').value,10);
+  const chosenRaw=document.getElementById('manualAnswer').value;
+  const result=document.getElementById('manualResult');
+  const q=findQuestionById(id);
+  if(!q || chosenRaw==='') {
+    result.className='manual-result show bad';
+    result.textContent='Inserisci ID domanda e risposta da salvare.';
+    return;
+  }
+  const chosen=parseInt(chosenRaw,10);
+  const map=correctionMap();
+  map[q.id]=chosen;
+  saveCorrectionMap(map);
+  q.corretta=chosen;
+  q.risposta=q.opzioni[chosen];
+  q.manualCorrected=true;
+  showManualQuestion();
+  if(session.length && QUESTIONS[session[pos]].id===q.id) render();
+  result.className='manual-result show ok';
+  result.innerHTML=`Risposta corretta salvata: <b>${String.fromCharCode(65+chosen)}) ${escapeHtml(q.opzioni[chosen])}</b>`;
+}
+function resetManualCorrections() {
+  if(!confirm('Vuoi annullare tutte le correzioni manuali salvate?')) return;
+  localStorage.removeItem(LS_CORRECTIONS);
+  location.reload();
+}
+function loadCurrentQuestionManual() {
+  if(!session.length) { alert('Nessuna sessione attiva.'); return; }
+  const q=QUESTIONS[session[pos]];
+  document.getElementById('manualQuestionId').value=q.id;
+  document.getElementById('manualAnswer').value='';
+  showManualQuestion();
+  document.getElementById('manualCorrectorCard').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function removeCurrentFromErrors() {
+  if(!session.length) { alert('Nessuna domanda attiva.'); return; }
+  const q=QUESTIONS[session[pos]];
+  const wid=wrongIdSet();
+  if(wid.has(Number(q.id))) {
+    wid.delete(Number(q.id));
+    saveWrongIdSet(wid);
+    updateStats();
+    alert('Domanda rimossa dagli errori salvati.');
+  } else {
+    alert('Questa domanda non è negli errori salvati.');
+  }
+}
+
+function downloadHtmlWithCorrections() {
+  const map=correctionMap();
+  const corrected=QUESTIONS.map(q=> {
+    const nq=Object.assign({},q);
+    if(Object.prototype.hasOwnProperty.call(map,q.id)) {
+      nq.corretta=Number(map[q.id]);
+      nq.risposta=nq.opzioni[nq.corretta];
+      nq.manualCorrected=true;
+    }
+    return nq;
+  });
+  let htmlText=document.documentElement.outerHTML;
+  htmlText=htmlText.replace(/const\s+QUESTIONS\s*=\s*\[[\s\S]*?\];/, 'const QUESTIONS = '+JSON.stringify(corrected,null,2)+';');
+  const blob=new Blob(['<!DOCTYPE html>\n'+htmlText],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='simulatore_diritto_processuale_penale_aggiornato.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+applySavedCorrectionsToQuestions();
+populateLessons();
+updateStats();
+renderHistory();
+</script>
+</body>
+</html>
